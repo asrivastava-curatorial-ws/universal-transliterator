@@ -1,0 +1,28 @@
+import { render } from 'preact';
+import '@fontsource-variable/jetbrains-mono/wght.css';
+import '@fontsource-variable/noto-sans-devanagari/wght.css';
+import '@fontsource-variable/noto-sans-bengali/wght.css';
+import '@fontsource-variable/noto-sans-gurmukhi/wght.css';
+import '@fontsource-variable/noto-sans-gujarati/wght.css';
+import '@fontsource-variable/noto-sans-oriya/wght.css';
+import '@fontsource-variable/noto-sans-tamil/wght.css';
+import '@fontsource-variable/noto-sans-telugu/wght.css';
+import '@fontsource-variable/noto-sans-kannada/wght.css';
+import '@fontsource-variable/noto-sans-malayalam/wght.css';
+import '@fontsource-variable/noto-sans-sinhala/wght.css';
+import '@fontsource-variable/noto-naskh-arabic/wght.css';
+import '@fontsource-variable/noto-nastaliq-urdu/wght.css';
+import '@fontsource-variable/noto-sans-hebrew/wght.css';
+import '@fontsource-variable/noto-sans-armenian/wght.css';
+import '@fontsource-variable/noto-sans-georgian/wght.css';
+import '@fontsource-variable/noto-sans-thai/wght.css';
+import '@fontsource-variable/noto-sans-ethiopic/wght.css';
+import '@fontsource-variable/noto-sans-ol-chiki/wght.css';
+import '@fontsource-variable/noto-sans-meetei-mayek/wght.css';
+import '@fontsource-variable/noto-sans-myanmar/wght.css';
+import '@fontsource-variable/noto-sans-khmer/wght.css';
+import './styles.css';
+import { App } from './app/App';
+
+const root = document.getElementById('app');
+if (root) render(<App />, root);

@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.0.0 — 2026-12-22
+
+Universal Transliterator now runs on **Windows and Linux**, translates as well as transliterates,
+and downloads its models once, after installing, into folders you choose.
+
+### New
+- **Windows 10 / 11** installers (`.exe` and `.msi`) next to the Linux AppImage, `.deb` and `.rpm`,
+  built by GitHub Actions on every tag.
+- **Translate**, a second two-pane view (Ctrl+2): IndicTrans2 for English and India's 22 scheduled
+  languages, M2M-100, NLLB-200, MADLAD-400 or any Hugging Face translation model, all running on
+  this computer, or an OpenAI-compatible chat server such as Ollama. Lines, lists and SRT / VTT
+  subtitle timing are kept; the translation is fully editable, with find and replace, script
+  conversion, save, Word export and copy. The translation server starts by itself when you
+  translate and stops when the app closes. Text typed in Transliterate goes to Translate with one
+  click.
+- **Setup**: the one-time downloads, each into a folder you choose (for example another drive):
+  typing models (ONNX Runtime, IndicXlit, Rime Pinyin simplified and traditional, Mozc), checked
+  against SHA-256 sums with a second address for each file; translation (a private Python with
+  PyTorch and the models, nothing installed system-wide). Shown on first start; always in the
+  menu. *Download elsewhere* lists the files for another computer and *Import from a folder*
+  installs them offline.
+- Command line: `--install [ID…]`, `--import FOLDER` and `--models` (what is installed, and where).
+- 8 more translation languages: Belarusian, Bulgarian, Serbian, Macedonian, Armenian, Georgian,
+  Amharic and Tigrinya.
+
+### Changed
+- Rebuilt on Tauri 2 (Rust) with a Preact window, using Benchtop's model store, IndicXlit worker
+  and translation setup. The two-pane layout, shortcuts, alternatives bar, edit-preserving merge,
+  script converter, keyboards, find and replace, themes and session restore are kept.
+- Mandarin and Japanese are converted by new pure-Rust engines over Rime's and Mozc's open
+  dictionaries (replacing librime and libkkc), so the app needs no system libraries; Japanese uses
+  Mozc's connection costs and handles loanwords in katakana.
+- IndicXlit runs with ONNX Runtime 1.22 in a separate process of the app itself.
+- The installers no longer contain the models, so they are much smaller; the AppImage no longer
+  needs glibc 2.39 (it is built on Ubuntu 22.04).
+- Settings, remembered alternatives and the saved session from 1.x are read on Linux.
+
+### Removed
+- The GTK 4 interface and the librime / libkkc bindings.
+
 ## 1.2.0 — 2026-11-19
 
 A daily-driver release: a new interface, much better editing behaviour, and ten more

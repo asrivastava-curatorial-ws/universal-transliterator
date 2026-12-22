@@ -1,6 +1,50 @@
 # User manual
 
-## The two panes
+Universal Transliterator has two views, each with two panes: **Transliterate**
+(<kbd>Ctrl</kbd>+<kbd>1</kbd>) turns Roman letters into a script as you type, and **Translate**
+(<kbd>Ctrl</kbd>+<kbd>2</kbd>) translates text between languages. **Setup** (in the menu, and on
+the first start) downloads the models once.
+
+## Setup: the one-time downloads
+
+The installers contain the app only. Open *Menu → Setup: models and folders*:
+
+**Typing models** go into the *typing models folder* (choose any folder with *Change…*, for
+example on another drive). *Download all* fetches about 170 MB; each item can also be downloaded or
+removed on its own:
+
+| Item | For | Download |
+|---|---|---|
+| ONNX Runtime 1.22 | running IndicXlit | about 16 MB |
+| IndicXlit (AI4Bharat) | typing Indian languages by sound | about 48 MB |
+| Mandarin, simplified (Rime Pinyin) | 简体 | about 1.3 MB |
+| Mandarin, traditional (Rime Luna Pinyin) | 繁體 | about 6.8 MB |
+| Japanese (Mozc dictionary) | kana–kanji conversion | about 97 MB |
+
+Every file is checked against its SHA-256 sum, and a second address is tried if the first fails.
+The Pinyin and Mozc dictionaries are compiled on your computer after downloading (a few seconds).
+
+*No internet on this computer?* Click *Download elsewhere…*: it lists the files as `wget` lines.
+Download them on another computer into one folder, bring the folder over, and click *Import from a
+folder…*.
+
+**Translation** goes into the *translation folder* (2–15 GB depending on the models). *Set up
+translation on this computer* installs a private Python with PyTorch there (using Python 3.10–3.12
+from the computer, or its own copy) and the model you choose first; nothing is installed
+system-wide. More models can be added later in the same place:
+
+- **IndicTrans2**: English ⇄ the 22 scheduled languages of India. Indian languages → English needs
+  a free Hugging Face access token once (the model asks you to accept its terms); the token is used
+  for that download only and is not saved.
+- **M2M-100**, **NLLB-200**, **MADLAD-400**: many other languages (see
+  [LANGUAGE-SUPPORT.md](LANGUAGE-SUPPORT.md#translation)).
+- **Any Hugging Face translation model** by name (`Helsinki-NLP/opus-mt-en-ar`); code that comes
+  with a model is never run.
+
+If you already use **Ollama** (or LM Studio, or a llama.cpp server), no download is needed: choose
+*Chat model* under Translate.
+
+## Transliterate: the two panes
 
 Type in **Roman letters** on the left. The **output** on the right updates as you type.
 Both panes are ordinary editors: select, cut, paste and undo (<kbd>Ctrl</kbd>+<kbd>Z</kbd>)
@@ -15,17 +59,21 @@ wins for that word only.
 Click the language button in the middle of the title bar or press
 <kbd>Ctrl</kbd>+<kbd>L</kbd>. Type part of a name in English or in its own script
 (`kan`, `ಕನ್ನಡ`, `tam`…) and press <kbd>Enter</kbd>. Recently used languages are at the
-top; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> switches back to the previous one —
+top; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> switches back to the previous one,
 handy when you alternate between, say, Hindi and Kannada.
 
-Badges show how each language is converted:
+The list shows how each language is converted, or *needs setup* when its download is missing (a
+yellow *Set up* button then appears next to the language):
 
-| Badge | Engine |
+| Shown as | Engine |
 |---|---|
-| **AI** | AI4Bharat IndicXlit neural model, run locally. Natural, forgiving spelling. |
-| **DICT** | Dictionary IME: Rime (Mandarin) or libkkc (Japanese). |
-| **RULES** | Deterministic rules (Korean, Vietnamese Telex, Arabic, Persian, Hebrew, Greek, Cyrillic, Armenian, Georgian, Ethiopic, Ol Chiki). |
-| **KEYS** | No conversion — type with the on-screen keyboard or your system layout (Thai). |
+| **AI** | AI4Bharat IndicXlit neural model, run on this computer. Natural, forgiving spelling. |
+| **Dictionary** | Rime Pinyin dictionaries (Mandarin) or Mozc's dictionary (Japanese). |
+| **Rules** | Deterministic rules (Korean, Vietnamese Telex, Arabic, Persian, Hebrew, Greek, Cyrillic, Armenian, Georgian, Ethiopic, Ol Chiki). |
+| **Keyboard** | No conversion: type with the on-screen keyboard or your system layout (Thai). |
+
+Next to the language, a switch chooses **AI / Exact** (Indian languages), **简体 / 繁體**
+(Mandarin) or **ひらがな・漢字 / カタカナ** (Japanese); <kbd>Ctrl</kbd>+<kbd>M</kbd> flips it.
 
 ## Alternatives
 
@@ -38,15 +86,15 @@ panes lists other spellings:
 
 Picked alternatives are remembered for that word and language. To undo one, pick the
 first (default) alternative again; to forget everything, use *Preferences → Forget
-learned words*. Learning can be switched off.
+them*. Learning can be switched off.
 
 In Hindi, about 70 very common chat words (`main`, `nahi`, `kyun`, `aap`, `kahan`…)
 start with their standard spelling (मैं, नहीं, क्यों, आप, कहाँ). The AI model's own
 readings are still in the bar if you meant something else.
 
-For Mandarin, alternatives are whole readings of the Pinyin segment. For Japanese, a
-phrase is converted as one sentence and the alternatives change one part (bunsetsu) at a
-time.
+For Mandarin, alternatives are whole readings of the Pinyin segment and of its first word. For
+Japanese, a phrase is converted as one sentence; the alternatives offer other readings of the
+whole phrase and of each part.
 
 ## Keeping text unchanged
 
@@ -81,68 +129,100 @@ are the short vowels and `E` and `O` the long ones (`koDu` → ಕೊಡು, `kO
 
 ## Script converter
 
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> converts the output (or its selection)
-between Indic scripts, or romanizes it as IAST, ISO 15919, ITRANS or simple Roman
-(`अभिष्ट श्रीवास्तव` → `abhisht shrivastav`). Copy the result or replace the output with
-it; <kbd>Ctrl</kbd>+<kbd>Z</kbd> in the output undoes a replacement.
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> (or the ⤨ button on the output) converts the output
+between Indian scripts, or romanizes it as IAST, ISO 15919, ITRANS or simple Roman
+(`अभिष्ट श्रीवास्तव` → `abhisht shrivastav`). Copy the result or replace the output with it;
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> in the output undoes a replacement. It works on translations too.
+
+## On-screen keyboard
+
+<kbd>Ctrl</kbd>+<kbd>K</kbd> shows a keyboard for the language's script, with a row of vowel signs
+and marks. Keys go into the pane you used last, so a missing letter can be added to the output
+directly.
+
+## Translate
+
+1. Choose **From** (or *Detect from the script*) and **To** in the pane headers.
+2. Type or paste text on the left, open a file (<kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop it on the
+   window), or click 文A on the output of Transliterate to bring that text over.
+3. Press **Translate** (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The translation appears piece by
+   piece; **Stop** keeps what is done.
+4. Edit the translation freely: it is an ordinary editor, with find and replace
+   (<kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>Ctrl</kbd>+<kbd>H</kbd>), script conversion, copy, save
+   (<kbd>Ctrl</kbd>+<kbd>S</kbd>) and Word export (<kbd>Ctrl</kbd>+<kbd>E</kbd>).
+
+Blank lines, indentation, list markers and headings are kept; long lines are translated sentence by
+sentence. **SRT and VTT subtitles** keep their numbering and times: only the cue text is translated.
+⇄ swaps the languages, and the texts once there is a translation.
+
+**Model** (bottom bar) chooses IndicTrans2, another downloaded model, or a *Chat model*. The
+translation server on this computer starts by itself the first time you translate (loading a model
+takes up to a minute) and stops when the app closes; ⚙ shows its address and a button to stop it
+sooner. For a chat model, ⚙ holds the server address (Ollama's
+`http://localhost:11434/v1/chat/completions` by default), the model name (for Ollama, run
+`ollama pull gemma3:12b` once), and an optional note on what the text is about, which helps chat
+models with names and terms.
+
+Text goes only to a server on this computer. To use a server elsewhere on your network, turn on
+*Preferences → Allow a translation server on another computer*.
 
 ## Files and sessions
 
-- **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the output as UTF-8 text.
-- **Export Word document** (<kbd>Ctrl</kbd>+<kbd>E</kbd>) writes a .docx with the right
-  direction for Arabic-script and Hebrew text.
-- **Save Roman input as…** (menu) keeps your Roman source.
-- **Open** (<kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the window): plain ASCII files
-  are imported into the Roman pane for conversion; anything else opens as the output
-  document, and what you type is added after it.
-- Your work (both panes, language, file name) is kept privately and restored on the next
-  start, so closing never loses text. Turn this off in Preferences if you prefer to be
-  asked about unsaved changes when closing.
+- **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the output (or the translation) as UTF-8 text;
+  **Save as…** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) asks for a new name.
+- **Export Word document** (<kbd>Ctrl</kbd>+<kbd>E</kbd>) writes a .docx with the script's font
+  and the right direction for Arabic-script and Hebrew text.
+- **Save Roman input as…** (menu, in Transliterate) keeps your Roman source.
+- **Open** (<kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the window): in Transliterate, plain
+  ASCII files are imported into the Roman pane for conversion and anything else opens as the
+  output; in Translate, the file becomes the text to translate.
+- Both views (text, language, file name) are kept privately and restored on the next start, so
+  closing never loses text. Turn this off in Preferences.
 
-Private data lives in `~/.config/universaltransliterator/` (settings) and
-`~/.local/share/universaltransliterator/` (learned words, Rime data and the session, or
-`$XDG_STATE_HOME/universal-transliterator/` for the session when that is set). Files are
-created readable only by you.
+Where things are kept:
+
+| | Windows | Linux |
+|---|---|---|
+| Settings | `%APPDATA%\org.universaltransliterator.UniversalTransliterator\` | `~/.config/universaltransliterator/` |
+| Session and remembered alternatives | `%APPDATA%\org.universaltransliterator.UniversalTransliterator\` | `~/.local/share/universaltransliterator/` |
+| Typing models (default) | `%LOCALAPPDATA%\org.universaltransliterator.UniversalTransliterator\models\` | `~/.local/share/universaltransliterator/models/` |
+| Translation (default) | `%LOCALAPPDATA%\org.universaltransliterator.UniversalTransliterator\translation\` | `~/.local/share/universaltransliterator/translation/` |
+
+*About* shows the folders in use; Setup can open them. On Windows, uninstalling keeps them unless
+you tick *Delete the application data* in the uninstaller.
 
 ## Command line
+
+On Windows the program is `universal-transliterator.exe` in the install folder
+(`%LOCALAPPDATA%\Universal Transliterator\` for the `.exe` installer).
 
 ```bash
 universal-transliterator --to hi "mera naam abhisht hai"
 universal-transliterator --to kn < notes.txt > notes-kn.txt
 universal-transliterator --to sa --exact "OM namaH shivaaya"
 universal-transliterator --to hi --native-digits "2026 mein"
+universal-transliterator --to zh --traditional "taiwan de tianqi hen hao"
+universal-transliterator --to ja --katakana "konpyu-ta-"
 universal-transliterator --list-languages
-universal-transliterator --self-test        # checks every engine offline
-universal-transliterator --diagnostics      # shows where bundled data was found
+universal-transliterator --install              # all typing models; or: --install ja zh-hans
+universal-transliterator --import ~/model-files # install from files downloaded elsewhere
+universal-transliterator --models               # what is installed, and where
+universal-transliterator --self-test            # checks every engine
 ```
 
-Learned choices are applied on the command line too.
-
-## Desktop integration
-
-To get a menu entry and file associations for the AppImage, either use an AppImage
-manager (Gear Lever, AppImageLauncher) or run:
-
-```bash
-mkdir -p ~/Applications ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps
-mv Universal-Transliterator-1.2.0-x86_64.AppImage ~/Applications/
-cd ~/Applications
-./Universal-Transliterator-1.2.0-x86_64.AppImage --appimage-extract 'usr/share/icons/hicolor/scalable/apps/*' >/dev/null
-./Universal-Transliterator-1.2.0-x86_64.AppImage --appimage-extract 'usr/share/applications/*' >/dev/null
-cp squashfs-root/usr/share/icons/hicolor/scalable/apps/*.svg ~/.local/share/icons/hicolor/scalable/apps/
-sed "s|^Exec=universal-transliterator|Exec=$HOME/Applications/Universal-Transliterator-1.2.0-x86_64.AppImage|" \
-  squashfs-root/usr/share/applications/*.desktop \
-  | tee ~/.local/share/applications/org.universaltransliterator.UniversalTransliterator.desktop >/dev/null
-rm -rf squashfs-root
-update-desktop-database ~/.local/share/applications 2>/dev/null || true
-```
+Learned choices are applied on the command line too. A file name as the only argument opens it in
+the window.
 
 ## Troubleshooting
 
-- **The window is blank or flickers** — start with `--safe-mode` (the AppImage already
-  uses the conservative Cairo renderer unless `GSK_RENDERER` is set).
-- **“AI model unavailable”** — the app keeps working with the exact rules; run
-  `--diagnostics` and `--self-test` from a terminal to see what is missing.
-- **FUSE errors when starting the AppImage** — the AppImage runtime is static and
-  needs only the `fusermount3` tool (`sudo apt install fuse3`); `libfuse2` is not
-  required. Without FUSE, run it with `--appimage-extract-and-run`.
+- **A language says *needs setup*, or the status bar says IndicXlit is not installed**: open Setup
+  and download it (or run `universal-transliterator --install`). Until then the app uses the exact
+  rules.
+- **A download fails**: Setup tries a second address for each file; check the connection (and
+  `HTTPS_PROXY` if your network needs a proxy), or use *Download elsewhere* and *Import from a
+  folder*.
+- **Translate says the server is not answering**: for a chat model, start Ollama (or your server);
+  for the models on this computer, see `indictrans2/server.log` in the translation folder.
+- **The window is blank on Linux**: start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1` (some
+  graphics drivers need it).
+- **The AppImage does not start**: run it with `--appimage-extract-and-run`.

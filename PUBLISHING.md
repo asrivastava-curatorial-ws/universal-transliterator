@@ -1,99 +1,125 @@
-# Publishing on GitHub
+# Updating GitHub and publishing a release
 
-These steps create `asrivastava-curatorial-ws/universal-transliterator`, push the
-source, and publish release v1.2.0 with the AppImage. They use the GitHub CLI.
+These steps bring `asrivastava-curatorial-ws/universal-transliterator` from 1.2.0 to 2.0.0 and let
+GitHub Actions build and publish the Windows and Linux installers. They use git and the GitHub CLI
+(`gh`) on Linux; the same commands work in Git Bash on Windows.
 
-## 0. One-time setup
+## 0. Once per computer
 
 ```bash
-sudo apt install -y git gh
-gh auth login                      # GitHub.com → HTTPS → log in with a browser
-git config --global user.name  "Abhisht Srivastava"
-git config --global user.email "you@example.com"
+sudo apt install -y git gh          # Windows: winget install Git.Git, then winget install GitHub.cli
+gh auth login                       # GitHub.com → HTTPS → log in with a browser
 ```
 
-## 1. Create the repository and push
-
-From the extracted source folder (`universal-transliterator-1.2.0/`):
+Commits should carry your name; set it for this repository (step 1) or for every repository:
 
 ```bash
-git init -b main
+git config --global user.name  "a.srivastava2"
+git config --global user.email "a.srivastava@ncsm.gov.in"
+```
+
+## 1. Put 2.0.0 into the repository
+
+Use the patch (keeps history: one commit on top of 1.2.0) or the source archive.
+
+### A. With the patch (recommended)
+
+```bash
+cd ~/universal-transliterator                       # your clone; or: gh repo clone asrivastava-curatorial-ws/universal-transliterator
+git config user.name  "a.srivastava2"
+git config user.email "a.srivastava@ncsm.gov.in"
+git checkout main
+git pull --ff-only
+git log -1 --format=%H                              # 18d854632d3cf9507c41d1c9690e180961536517 (1.2.0)
+git am ~/Downloads/universal-transliterator-2.0.0.patch
+git log --stat -1 | head -20                        # "Universal Transliterator 2.0.0: Windows, translation, Setup"
+```
+
+If `git am` stops (the clone has other changes), run `git am --abort` and use B.
+
+### B. With the source archive
+
+```bash
+cd ~/universal-transliterator
+git checkout main && git pull --ff-only
+git rm -r -q --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+tar -xzf ~/Downloads/universal-transliterator-2.0.0-source.tar.gz --strip-components=1
 git add -A
-git commit -m "Universal Transliterator 1.2.0"
-gh repo create asrivastava-curatorial-ws/universal-transliterator --public \
-  --description "Offline Roman-to-Unicode transliteration editor for 42 languages (GTK 4, Rust)" \
-  --source . --remote origin --push
+git commit -m "Universal Transliterator 2.0.0: Windows, translation, Setup"
+```
+
+## 2. Check it builds (optional)
+
+The pushes below run the same checks on GitHub (Linux and Windows), so this step is optional.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm test
+cargo test --workspace --locked
+pnpm tauri build --bundles appimage        # Linux; on Windows: pnpm tauri build
+```
+
+## 3. Push, then tag the release
+
+```bash
+git push origin main
+gh run list --workflow ci.yml --limit 1             # CI: checks and tests on Linux and Windows
+sleep 15 && gh run watch "$(gh run list --workflow ci.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+
+git tag -a v2.0.0 -m "Universal Transliterator 2.0.0"
+git push origin v2.0.0
+sleep 15 && gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+The **Release** workflow builds the installers (Linux on Ubuntu 22.04: `.AppImage`, `.deb`,
+`.rpm`; Windows: `.exe` and `.msi`) and attaches them to a draft release. Its last job checks that
+all five are there, adds the source archive and `SHA256SUMS`, and publishes the release. It takes
+about 20–30 minutes. Then:
+
+```bash
+gh release view v2.0.0
+gh release view v2.0.0 --web
+```
+
+### If something goes wrong
+
+* **The release job fails with HTTP 403** (*Resource not accessible by integration*): the
+  repository lets workflows only read. Allow writing, then run the workflow again:
+
+  ```bash
+  gh api -X PUT repos/asrivastava-curatorial-ws/universal-transliterator/actions/permissions/workflow \
+    -f default_workflow_permissions=write
+  gh workflow run release.yml -f tag=v2.0.0 -f platform=all
+  ```
+
+  (Or on the website: *Settings → Actions → General → Workflow permissions → Read and write*.)
+* **One platform failed**: fix it, push, then rebuild only that platform; the draft keeps the
+  other installers. Publish with the `all` run (or `gh release edit v2.0.0 --draft=false`) once
+  every installer is attached:
+
+  ```bash
+  gh workflow run release.yml -f tag=v2.0.0 -f platform=windows
+  ```
+
+* **A tag must point at a fixed commit**: move it and build again.
+
+  ```bash
+  git tag -fa v2.0.0 -m "Universal Transliterator 2.0.0" && git push -f origin v2.0.0
+  ```
+
+* **The old 1.2.0 release** stays as it is (its AppImage keeps working); 2.0.0 becomes *Latest*.
+
+## 4. Describe the repository (once)
+
+```bash
 gh repo edit asrivastava-curatorial-ws/universal-transliterator \
-  --homepage "https://github.com/asrivastava-curatorial-ws/universal-transliterator" \
-  --add-topic transliteration,indic,input-method,gtk4,rust,offline,appimage,linux
+  --description "Offline transliteration (42 languages) and translation for Windows and Linux: IndicXlit, IndicTrans2, Pinyin, Mozc" \
+  --add-topic transliteration,translation,indic,indictrans2,input-method,tauri,rust,offline,windows,linux
 ```
 
-The push starts the **CI** workflow (format, Clippy, tests, self-test, network
-check). Follow it with `gh run watch`.
+## Later releases
 
-## 2. Publish the release
-
-Choose one of the two options.
-
-### A. Let GitHub build it (recommended)
-
-```bash
-git tag -a v1.2.0 -m "Universal Transliterator 1.2.0"
-git push origin v1.2.0
-gh run watch                       # about 20–30 minutes
-```
-
-The **Release AppImage** workflow builds on `ubuntu-24.04`, runs every test, and creates
-the release. The release notes come from the 1.2.0 section of `CHANGELOG.md`, and the
-assets are the AppImage, source archive, SBOM and `SHA256SUMS`.
-
-### B. Upload the AppImage you already have
-
-Put the downloaded files in the folder first, then:
-
-```bash
-awk '/^## 1.2.0/{p=1;next} /^## /&&p{exit} p' CHANGELOG.md > /tmp/notes.md
-gh release create v1.2.0 --target main \
-  --title "Universal Transliterator 1.2.0" --notes-file /tmp/notes.md \
-  Universal-Transliterator-1.2.0-x86_64.AppImage SHA256SUMS
-```
-
-If the tag also starts the Release workflow, the workflow replaces these files with
-its own build of the same source and adds the source archive and SBOM.
-
-## 3. Check
-
-```bash
-gh release view v1.2.0 --web
-```
-
-Anyone can then install with:
-
-```bash
-wget https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/download/v1.2.0/Universal-Transliterator-1.2.0-x86_64.AppImage
-chmod +x Universal-Transliterator-1.2.0-x86_64.AppImage
-./Universal-Transliterator-1.2.0-x86_64.AppImage
-```
-
-## Next releases
-
-1. Set the new version in `Cargo.toml` (`[workspace.package] version`); the build
-   scripts read it from there. Run `cargo update -w --offline` to refresh `Cargo.lock`.
-2. Add a `<release>` entry to
-   `packaging/appimage/org.universaltransliterator.UniversalTransliterator.metainfo.xml`,
-   a `## x.y.z — date` section at the top of `CHANGELOG.md`, and update the download
-   links in `README.md`.
-3. Commit, then `git tag -a vX.Y.Z -m "…" && git push origin main vX.Y.Z`.
-
-The workflow refuses to run if the tag does not match the version in `Cargo.toml`.
-
-## If a workflow fails
-
-- Open the failed run with `gh run view --log-failed`.
-- The build uses Ubuntu 24.04's packaged Rust crates with `--locked`. If Ubuntu ever
-  ships a newer version of one of them, Cargo stops with a lock-file error. Run
-  `cargo update --offline` on an up-to-date Ubuntu 24.04 machine (see `BUILDING.md`),
-  commit `Cargo.lock`, then move the tag:
-  `git tag -fa v1.2.0 -m "Universal Transliterator 1.2.0" && git push -f origin v1.2.0`.
-- To build a release again for an existing tag, run the workflow by hand:
-  `gh workflow run release.yml -f tag=v1.2.0`.
+1. Update the version in `package.json` (the app, the installers and `Cargo.toml` follow it; also
+   bump `version` in the root `Cargo.toml`) and add a section to `CHANGELOG.md`.
+2. `git commit -am "Universal Transliterator X.Y.Z" && git push origin main`
+3. `git tag -a vX.Y.Z -m "Universal Transliterator X.Y.Z" && git push origin vX.Y.Z`

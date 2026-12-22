@@ -1,0 +1,57 @@
+{
+  "name": "universal-transliterator",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Universal Transliterator: offline transliteration and translation",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/noto-naskh-arabic": "^5.3.1",
+    "@fontsource-variable/noto-nastaliq-urdu": "^5.3.1",
+    "@fontsource-variable/noto-sans-armenian": "^5.3.1",
+    "@fontsource-variable/noto-sans-bengali": "^5.3.1",
+    "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
+    "@fontsource-variable/noto-sans-ethiopic": "^5.3.1",
+    "@fontsource-variable/noto-sans-georgian": "^5.3.2",
+    "@fontsource-variable/noto-sans-gujarati": "^5.3.1",
+    "@fontsource-variable/noto-sans-gurmukhi": "^5.3.1",
+    "@fontsource-variable/noto-sans-hebrew": "^5.3.1",
+    "@fontsource-variable/noto-sans-kannada": "^5.3.1",
+    "@fontsource-variable/noto-sans-khmer": "^5.3.1",
+    "@fontsource-variable/noto-sans-malayalam": "^5.3.1",
+    "@fontsource-variable/noto-sans-meetei-mayek": "^5.3.1",
+    "@fontsource-variable/noto-sans-myanmar": "^5.3.1",
+    "@fontsource-variable/noto-sans-ol-chiki": "^5.3.1",
+    "@fontsource-variable/noto-sans-oriya": "^5.3.1",
+    "@fontsource-variable/noto-sans-sinhala": "^5.3.1",
+    "@fontsource-variable/noto-sans-tamil": "^5.3.1",
+    "@fontsource-variable/noto-sans-telugu": "^5.3.1",
+    "@fontsource-variable/noto-sans-thai": "^5.3.1",
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tauri-apps/cli": "^2.12.4",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,113 +1,104 @@
 # Building Universal Transliterator
 
-The tested build machine is **Ubuntu or Kubuntu 24.04, x86-64**. The AppImage it
-produces needs glibc 2.39 or newer.
+Universal Transliterator 2 is a [Tauri 2](https://v2.tauri.app/) app: Rust engines and commands
+(`src-tauri/`, `crates/`) with a Preact window (`src/`). The same source builds the Windows and
+Linux installers. GitHub Actions builds the released installers (see
+[PUBLISHING.md](PUBLISHING.md)); this page is for building them yourself.
 
-The build is offline and locked. Rust crates come from Ubuntu's packaged crate sources
-in `/usr/share/cargo/registry` (see `.cargo/config.toml`), and `Cargo.lock` pins every
-version. The IndicXlit models and the ONNX Runtime binding are already in
-`resources/indic`, so there is no `npm install` and nothing is downloaded during the
-build.
+## What you need
 
-## 1. Install the build packages
+| | Windows 10 / 11 | Linux (Ubuntu 22.04 or later, Debian 12, Fedora 39…) |
+|---|---|---|
+| Rust | [rustup](https://rustup.rs/) (stable, 1.80 or newer) | [rustup](https://rustup.rs/) |
+| C/C++ tools | Visual Studio 2022 Build Tools, "Desktop development with C++" | `build-essential` (or `gcc`) |
+| Node.js | 20.19 or newer (22 recommended) | 20.19 or newer (22 recommended) |
+| pnpm | `corepack enable` (uses the version in `package.json`) | `corepack enable` |
+| Web view | WebView2 (built into Windows 10 / 11) | WebKitGTK 4.1 (packages below) |
+
+Linux packages (Debian / Ubuntu):
 
 ```bash
 sudo apt update
-sudo xargs -a packaging/ubuntu-build-deps.txt apt install -y --no-install-recommends
+sudo apt install -y --no-install-recommends build-essential curl file patchelf \
+  libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libayatana-appindicator3-dev libxdo-dev
+# For the .rpm as well:
+sudo apt install -y rpm
 ```
 
-## 2. Use Ubuntu's Rust toolchain
+Fedora: `sudo dnf install webkit2gtk4.1-devel gtk3-devel librsvg2-devel libsoup3-devel libappindicator-gtk3-devel xdotool-devel patchelf rpm-build`.
 
-The project is built with Ubuntu's `rustc`/`cargo` 1.75 and the crates packaged for
-it. If you also have **rustup**, Cargo would pick rustup's `cargo-fmt` and
-`cargo-clippy` from `~/.cargo/bin` first. Point Cargo at an empty home and put
-`/usr/bin` first for the build shell:
+Windows (PowerShell, once):
+
+```powershell
+winget install Rustlang.Rustup
+winget install OpenJS.NodeJS.LTS
+winget install Microsoft.VisualStudio.2022.BuildTools
+# Then, in the Visual Studio Installer, tick "Desktop development with C++".
+corepack enable
+```
+
+## Build
 
 ```bash
-export CARGO_HOME="$HOME/.cache/ut-cargo-home" PATH="/usr/bin:$PATH"
-cargo --version        # cargo 1.75.x (Ubuntu)
+pnpm install --frozen-lockfile
+pnpm tauri build
 ```
 
-Without rustup you can skip this step.
+The installers are in `target/release/bundle/`:
 
-## 3. Build, test and package
+| System | Files |
+|---|---|
+| Windows | `nsis/Universal Transliterator_2.0.0_x64-setup.exe`, `msi/Universal Transliterator_2.0.0_x64_en-US.msi` |
+| Linux | `appimage/…_amd64.AppImage`, `deb/…_amd64.deb`, `rpm/…x86_64.rpm` |
+
+Only some of them: `pnpm tauri build --bundles appimage` (or `deb`, `rpm`, `nsis`, `msi`).
+The program alone, without installers: `pnpm tauri build --no-bundle` →
+`target/release/universal-transliterator(.exe)`.
+
+While developing, `pnpm tauri dev` runs the window with live reloading.
+
+## Tests
 
 ```bash
-./build_release.sh
+pnpm typecheck                         # TypeScript
+pnpm test                              # the window's logic (vitest)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked        # engines, model store, settings, commands
+target/release/universal-transliterator --self-test
 ```
 
-The script runs, in order:
+The self-test checks the rule-based engines, the script converter, the edit-preserving merge,
+storage and Word export, and every downloaded engine that is installed (IndicXlit, Pinyin, Mozc).
+To test those too: `universal-transliterator --install` first (about 170 MB).
 
-1. `cargo fmt --check` and `cargo clippy -D warnings`;
-2. all workspace tests;
-3. an optimised build;
-4. `--self-test`, which exercises every engine offline;
-5. a seccomp check that no network socket is opened;
-6. AppImage assembly, with the libraries, data, fonts and licence files it needs;
-7. extraction of the AppImage into a path with spaces, and the self-test run again
-   from there;
-8. the SPDX SBOM, the source archive and `SHA256SUMS`.
-
-Output in `dist/`:
+## Layout
 
 ```text
-Universal-Transliterator-1.2.0-x86_64.AppImage
-Universal-Transliterator-1.2.0-source.tar.zst
-Universal-Transliterator-1.2.0.spdx.json
-SHA256SUMS
+src/                 the window (Preact + TypeScript): Transliterate, Translate, Setup, dialogs
+src-tauri/           the app (Rust): commands, model store and downloads, IndicXlit worker,
+                     the conversion pipeline, the translation setup and server, the command line
+crates/text          tokenizer, three-way merge, minimal edits
+crates/transliteration  languages, ITRANS/IAST and the other rule-based engines, script converter
+crates/pinyin        Mandarin: Pinyin to characters over Rime's dictionaries (pure Rust)
+crates/kana          Japanese: romaji to kana, kana–kanji over Mozc's dictionary (pure Rust)
+crates/keyboards     on-screen keyboard layouts
+crates/export        Word (.docx) export
+scripts/             the translation server (indictrans2-server.py) and an SBOM generator
 ```
 
-`mksquashfs` uses one thread by default so that output is repeatable. For a faster
-personal build:
+## Models and data
 
-```bash
-MKSQUASHFS_PROCESSORS="$(nproc)" ./build_release.sh
-```
+Nothing large is in the repository or the installers. The app downloads, once, from the addresses
+in `src-tauri/src/models.rs` (each with a SHA-256 sum and a second address on Benchtop's
+`models-v1` release where there is one):
 
-Timestamps come from `SOURCE_DATE_EPOCH`, which is the last commit time when building
-from a Git checkout.
+* ONNX Runtime 1.22.0 (Microsoft's packages on PyPI)
+* IndicXlit encoder, decoder and vocabulary (as Universal Transliterator 1.2.0 shipped them)
+* Rime `pinyin_simp`, `luna_pinyin` and `essay` dictionaries, compiled on the computer into
+  `zh-hans.utdict` and `zh-hant.utdict`
+* Mozc's `dictionary00–09.txt`, `connection_single_column.txt` and `id.def`, compiled into
+  `ja.utdict`
 
-## Development
-
-```bash
-cargo run --release -p universal-transliterator              # the editor
-cargo run --release -p universal-transliterator -- --self-test
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-```
-
-A development build finds its data on its own: the AI model in `resources/indic`, and
-Rime, libkkc and the system `node` from the packages above. Set these variables to point
-it at other locations:
-
-| Variable | Default |
-|---|---|
-| `UT_INDIC_ROOT` | `resources/indic` (or `../share/universal-transliterator/indic` next to the binary) |
-| `UT_NODE_BINARY` | `node` on `PATH` |
-| `UT_RIME_DATA_DIR` | `/usr/share/rime-data` |
-| `UT_KKC_DICTIONARY` | `/usr/share/skk/SKK-JISYO.L` |
-| `UT_KKC_MODEL_METADATA`, `UT_KKC_RULE_METADATA` | the libkkc package paths |
-
-Run `universal-transliterator --diagnostics` to print the paths that are actually in use.
-
-### Layout
-
-| Path | What it is |
-|---|---|
-| `crates/app` | GTK 4 application: window, pipeline, dialogs, keyboard, self-test, CLI |
-| `crates/transliteration` | language registry and rule engines (ITRANS/IAST, Korean, Telex, Ge'ez, Ol Chiki, tables), tokenizer |
-| `crates/text` | diff, three-way merge and minimal buffer edits |
-| `crates/rime-sys`, `crates/kkc-sys` | small FFI bindings to librime and libkkc |
-| `crates/rime-engine`, `crates/japanese-engine`, `crates/core` | safe composition engines over those bindings, and their shared types |
-| `crates/keyboards` | on-screen keyboard layouts (`data/layouts.json`) |
-| `crates/storage`, `crates/export` | settings, session, learned choices, atomic saves; DOCX writer |
-| `resources/indic` | IndicXlit models, ONNX Runtime binding and the `worker.js` process |
-| `packaging/appimage` | AppRun, desktop file, AppStream metadata, icon, fontconfig, AppImage builder |
-| `scripts` | network check, SBOM generator |
-
-## Other distributions
-
-To build against crates.io instead of Ubuntu's crate packages, move
-`.cargo/config.toml` out of the way; `Cargo.lock` still selects the same versions. This
-has not been tested. GTK 4.14+, librime, libkkc with its data, an SKK dictionary and
-Node.js 18+ are needed at build time and for a development run.
+The translation setup (`src-tauri/src/indic.rs`, from Benchtop) downloads uv, a private Python,
+PyTorch, Transformers and the Hugging Face models into the translation folder.

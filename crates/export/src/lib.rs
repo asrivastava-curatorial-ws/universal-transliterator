@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 pub const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
@@ -55,8 +55,8 @@ pub fn write_docx_styled(
     let parent = output_parent(path, overwrite)?;
     let mut temporary = NamedTempFile::new_in(parent)?;
     let mut zip = ZipWriter::new(temporary.as_file_mut());
-    let stored = FileOptions::default().compression_method(CompressionMethod::Stored);
-    let deflated = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     zip.start_file("[Content_Types].xml", stored)?;
     zip.write_all(br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>"#)?;
@@ -85,7 +85,6 @@ pub fn write_docx_styled(
     }
     zip.write_all(br#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>"#)?;
     zip.finish()?.sync_all()?;
-    drop(zip);
     if overwrite {
         temporary.persist(path).map_err(|error| error.error)?;
     } else {

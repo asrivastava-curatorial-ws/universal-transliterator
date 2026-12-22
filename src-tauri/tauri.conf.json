@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Universal Transliterator",
+  "mainBinaryName": "universal-transliterator",
+  "version": "../package.json",
+  "identifier": "org.universaltransliterator.UniversalTransliterator",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Universal Transliterator",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 720,
+        "minHeight": 480,
+        "center": true,
+        "backgroundColor": "#0d1117",
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": ["default"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Offline transliteration and translation",
+    "longDescription": "Type the way you text in Roman letters and get proper script in 42 languages: all 22 scheduled languages of India with the IndicXlit AI model, Mandarin, Japanese, Korean, Vietnamese, Arabic, Persian, Hebrew, Russian, Greek and more. Translate between English, India's languages and hundreds of others with models that run on this computer. Everything works offline once the models are downloaded.",
+    "copyright": "Copyright (c) 2025-2026 Abhisht Srivastava. GPL-3.0-or-later.",
+    "licenseFile": "../LICENSE",
+    "publisher": "Abhisht Srivastava",
+    "homepage": "https://github.com/asrivastava-curatorial-ws/universal-transliterator",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "linux": {
+      "deb": {
+        "section": "utils"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

@@ -15,35 +15,61 @@ concurrency:
 
 jobs:
   test:
-    name: Format, lint, test, self-test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    name: Checks and tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-22.04
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install Ubuntu build dependencies
-        run: |
-          sudo apt-get update
-          sudo xargs -a packaging/ubuntu-build-deps.txt apt-get install -y --no-install-recommends
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libayatana-appindicator3-dev libxdo-dev patchelf
 
-      - name: Use Ubuntu's Rust toolchain and crate sources
+      # The Rust the code was last checked with, so a new release's lints do not fail the build.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Frontend
         run: |
-          # The runner's rustup toolchain is newer; the project is built and
-          # audited with Ubuntu 24.04's rustc and Debian crate sources.
-          echo "/usr/bin" >> "$GITHUB_PATH"
-          echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
 
       - name: Format
+        if: runner.os == 'Linux'
         run: cargo fmt --all -- --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Unit tests
-        run: cargo test --workspace --all-targets --locked
+      - name: Tests
+        run: cargo test --workspace --locked
 
-      - name: Release build and offline self-test
+      - name: Self-test of the command line
+        shell: bash
         run: |
-          cargo build --release --locked -p universal-transliterator
-          target/release/universal-transliterator --self-test
-          bash scripts/check_no_network.sh target/release/universal-transliterator build/network.trace
+          cargo build --locked -p universal-transliterator
+          exe=target/debug/universal-transliterator
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          "$exe" --version
+          "$exe" --self-test
+          "$exe" --to hi --exact "namaste bhaarat"

@@ -1,0 +1,58 @@
+[package]
+name = "universal-transliterator"
+description = "Universal Transliterator: offline transliteration and translation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+default-run = "universal-transliterator"
+
+[lib]
+# A library name unlike the binary's avoids clashing output files on Windows (cargo issue #8519).
+name = "ut_app"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "universal-transliterator"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt", "macros", "sync", "time", "fs", "io-util"] }
+# Model downloads only, when asked for. ring is the only crypto provider, which keeps the
+# Windows and macOS builds free of extra native toolchains (as in Benchtop).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# ONNX Runtime is loaded at run time from the copy downloaded in the setup, so the
+# installer stays small. api-21: see Benchtop's notes on ONNX Runtime 1.22.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-21"] }
+sha2 = "0.10"
+flate2 = "1"
+tar = "0.4"
+zip.workspace = true
+dirs = "6"
+tempfile.workspace = true
+unicode-normalization.workspace = true
+ut-text = { path = "../crates/text" }
+ut-transliteration = { path = "../crates/transliteration" }
+ut-keyboards = { path = "../crates/keyboards" }
+ut-export = { path = "../crates/export" }
+ut-pinyin = { path = "../crates/pinyin" }
+ut-kana = { path = "../crates/kana" }
+
+[target.'cfg(unix)'.dependencies]
+# Stopping the translation server's whole process group.
+libc = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true

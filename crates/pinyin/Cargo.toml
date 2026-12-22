@@ -1,0 +1,9 @@
+[package]
+name = "ut-pinyin"
+description = "Pinyin to Chinese characters from the Rime project's dictionaries, in plain Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

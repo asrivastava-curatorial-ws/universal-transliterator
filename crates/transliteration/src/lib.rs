@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Language registry and rule-based transliteration engines for Universal
 //! Transliterator. Everything here is deterministic and offline; the neural
-//! (IndicXlit), Rime and libkkc engines live in other crates and are selected
+//! (IndicXlit), Mandarin (ut-pinyin) and Japanese (ut-kana) engines live in other crates and are selected
 //! through [`Engine`].
 
 pub mod brahmic;
@@ -22,9 +22,9 @@ use unicode_normalization::UnicodeNormalization;
 pub enum Engine {
     /// AI4Bharat IndicXlit neural model. `model` is the model's language tag.
     Neural { model: &'static str },
-    /// Rime Pinyin dictionaries (Mandarin).
+    /// Pinyin with the Rime dictionaries (Mandarin, ut-pinyin).
     Rime,
-    /// libkkc kana–kanji conversion (Japanese).
+    /// Kana–kanji conversion with Mozc's dictionary (Japanese).
     Kkc,
     /// Deterministic rules in this crate.
     Rules,
@@ -170,8 +170,8 @@ impl LanguageInfo {
         match self.engine {
             Engine::Neural { .. } if exact => "Exact · ITRANS / IAST",
             Engine::Neural { .. } => "AI · IndicXlit",
-            Engine::Rime => "Dictionary · Rime",
-            Engine::Kkc => "Dictionary · libkkc",
+            Engine::Rime => "Dictionary · Rime Pinyin",
+            Engine::Kkc => "Dictionary · Mozc",
             Engine::Rules => "Rules",
             Engine::Keyboard => "Keyboard",
         }
@@ -674,7 +674,7 @@ pub fn punctuate(language: &LanguageInfo, text: &str, native_digits: bool) -> St
     output
 }
 
-/// Converts Pinyin with tone marks to the plain ASCII spelling Rime expects.
+/// Converts Pinyin with tone marks to plain ASCII spelling.
 pub fn normalize_pinyin_input(input: &str) -> String {
     input
         .nfc()

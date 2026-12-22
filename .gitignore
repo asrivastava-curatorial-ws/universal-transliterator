@@ -1,5 +1,20 @@
+# Build output
 target/
-build/
 dist/
+src-tauri/gen/
+src-tauri/target/
+build/
+
+# Node
+node_modules/
+*.log
+
+# Python
 __pycache__/
 *.pyc
+
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

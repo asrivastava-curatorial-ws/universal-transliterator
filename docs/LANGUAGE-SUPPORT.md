@@ -1,6 +1,9 @@
 # Language support
 
-42 languages. Every engine runs on your computer; nothing is downloaded.
+42 languages for typing, about 60 for translation. Every engine runs on your computer. The rule
+engines work straight after installing; the IndicXlit model (Indian languages), the Pinyin
+dictionaries (Mandarin) and the Mozc dictionary (Japanese) are downloaded once in Setup. Until
+then, Indian languages use the Exact rules, Japanese is written in kana and Pinyin stays as typed.
 
 ## Indian languages — all 22 scheduled languages
 
@@ -51,8 +54,8 @@ Santali (Ol Chiki): `a` ᱟ · `o` ᱚ · `O` ᱳ · `e` ᱮ · `i` ᱤ · `u` �
 
 | Language | Engine | Scheme |
 |---|---|---|
-| Mandarin (Simplified or Traditional) | Rime `pinyin_simp` / `luna_pinyin` | Pinyin with or without spaces; tone marks accepted; `v` = ü; `'` separates syllables (`xi'an`). Punctuation becomes full-width. |
-| Japanese | libkkc + SKK dictionary | Hepburn romaji. A phrase is converted as one sentence (`watashi ha gakusei desu` → 私は学生です); alternatives change one part at a time. `n'` = ん, `-` = ー. |
+| Mandarin (Simplified or Traditional) | Rime `pinyin_simp` / `luna_pinyin` + `essay` dictionaries (Setup) | Pinyin with or without spaces; tone marks accepted; `v` = ü; `'` separates syllables (`xi'an`). Punctuation becomes full-width. |
+| Japanese | Mozc dictionary and connection costs (Setup) | Hepburn romaji. A phrase is converted as one sentence (`watashi ha gakusei desu` → 私は学生です); alternatives offer other readings of the whole phrase and of each part. `n'` = ん, `-` = ー; loanwords with ー come out in katakana (`konpyu-ta-` → コンピューター). |
 | Korean | Rules | Revised Romanization → Hangul (`annyeonghaseyo` → 안녕하세요). Ambiguous syllable splits are offered as alternatives (`yeongeo` → 연거 / 영어); `-` or `'` forces a split (`jung-ang` → 중앙). |
 | Vietnamese | Rules (Telex) | `aa` â · `aw` ă · `ee` ê · `oo` ô · `ow` ơ · `uw` ư · `dd` đ · tones `s f r x j`, `z` clears (`tieengs Vieetj` → tiếng Việt). Words that are not Vietnamese syllables are left alone. |
 | Thai | Keyboard | Type with the on-screen keyboard or your system Thai layout. |
@@ -103,3 +106,23 @@ Kannada, Malayalam, Sinhala, Arabic, Urdu/Kashmiri/Sindhi, Persian, Hebrew, Gree
 Russian, Ukrainian, Belarusian, Serbian, Macedonian, Armenian, Georgian, Korean jamo,
 Japanese, Pinyin, Vietnamese, Thai, Ethiopic, Ol Chiki and Meetei Mayek — with
 vowel-sign rows for the Indic scripts.
+
+## Translation
+
+Translate (Ctrl+2) offers English, all 22 scheduled languages of India and these others: French,
+German, Spanish, Portuguese, Italian, Dutch, Polish, Ukrainian, Russian, Belarusian, Bulgarian,
+Serbian, Macedonian, Greek, Turkish, Arabic, Persian, Hebrew, Armenian, Georgian, Amharic,
+Tigrinya, Swahili, Japanese, Chinese (simplified and traditional), Korean, Thai, Vietnamese,
+Indonesian, Malay, Sinhala, Burmese, Khmer and Tibetan.
+
+| Model | Languages | Download | Licence |
+|---|---|---|---|
+| IndicTrans2 (AI4Bharat) | English ⇄ the 22 scheduled languages of India, the best for these | about 2 GB | MIT |
+| M2M-100 418M | 100 languages, including most above (not Telugu, Assamese, Sanskrit) | about 1.9 GB | MIT |
+| NLLB-200 distilled 600M | 200 languages, every language above | about 2.5 GB | CC BY-NC 4.0 (non-commercial) |
+| MADLAD-400 3B | over 400 languages; slow without a graphics card | about 11.8 GB | Apache 2.0 |
+| Any Hugging Face model | Marian (Opus-MT), M2M-100, NLLB, mBART-50 or MADLAD models by name | varies | the model's |
+| A chat model (Ollama, LM Studio, llama.cpp) | whatever the model knows | your own | the model's |
+
+Indian languages → English with IndicTrans2 needs a free Hugging Face token once, because that
+model asks you to accept its terms; Setup explains how.

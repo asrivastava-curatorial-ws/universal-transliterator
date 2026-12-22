@@ -1,72 +1,104 @@
 # Universal Transliterator
 
-**Type in Roman letters, get Unicode text in 42 languages — completely offline.**
+**Type in Roman letters, get proper script in 42 languages, and translate it — on Windows and Linux, offline.**
 
-A fast two-pane editor for Linux: type on the left (`namaste, mera naam abhisht hai`),
-get clean, editable Unicode on the right (`नमस्ते, मेरा नाम अभिष्ट है`). Built for
-daily use — labels, notesheets, exhibit panels, messages, transcripts.
+A two-pane editor for daily use: type on the left (`namaste, mera naam abhisht hai`), get clean,
+editable Unicode on the right (`नमस्ते, मेरा नाम अभिष्ट है`). A second two-pane view translates
+between English, India's 22 scheduled languages and hundreds of others, with the translation fully
+editable. Built for labels, notesheets, exhibit panels, messages and transcripts.
 
-![Universal Transliterator — Hindi, GitHub dark theme](docs/screenshots/hindi-dark.png)
+![Universal Transliterator: Hindi, GitHub dark theme](docs/screenshots/hindi-dark.png)
 
-* **All 22 scheduled languages of India** with the AI4Bharat IndicXlit model running
-  locally, plus an *Exact* ITRANS / IAST mode for precise spelling (great for Sanskrit).
+* **All 22 scheduled languages of India** with AI4Bharat's IndicXlit model running on your
+  computer, plus an *Exact* ITRANS / IAST mode for precise spelling (great for Sanskrit).
   Casual Hindi just works: `main kahan hoon?` → मैं कहाँ हूँ?
-* **Mandarin** (Rime), **Japanese** (libkkc, whole-sentence kana–kanji),
-  **Korean**, **Vietnamese (Telex)**, **Arabic**, **Persian**, **Hebrew**, **Greek**,
-  **Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian**, **Armenian**,
-  **Georgian**, **Amharic**, **Tigrinya** and **Santali (Ol Chiki)**.
-* **Alternatives for every word** — click a word (or press <kbd>Alt</kbd>+<kbd>1…9</kbd>)
-  and pick another spelling. Your choices are remembered.
-* **Edit the output freely** — fixes you make on the right survive while you keep typing
-  on the left.
+* **Mandarin** (Rime's Pinyin dictionaries, simplified or traditional), **Japanese** (Mozc's
+  dictionary, whole-sentence kana–kanji), **Korean**, **Vietnamese (Telex)**, **Arabic**,
+  **Persian**, **Hebrew**, **Greek**, **Russian, Ukrainian, Belarusian, Bulgarian, Serbian,
+  Macedonian**, **Armenian**, **Georgian**, **Amharic**, **Tigrinya** and **Santali (Ol Chiki)**.
+* **Translate** in its own two-pane view: AI4Bharat's **IndicTrans2** for English ⇄ India's
+  languages, **M2M-100**, **NLLB-200** or **MADLAD-400** for hundreds more, or any
+  **Ollama / LM Studio** chat model. Layout, lists and SRT / VTT subtitle timing are kept, and the
+  translation is yours to edit, find and replace, convert to another script, save or export.
+* **Alternatives for every word**: click a word (or press <kbd>Alt</kbd>+<kbd>1…9</kbd>) and
+  pick another spelling. Your choices are remembered.
+* **Edit the output freely**: fixes you make on the right survive while you keep typing on the left.
 * **Keep English as is** with `{braces}`; links and e-mail addresses are kept automatically.
-* **Script converter** — Devanagari ⇄ Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu,
-  Kannada, Malayalam, Sinhala, and romanization to IAST, ISO 15919, ITRANS or simple Roman.
-* **Never loses work** — both panes are restored on the next start; UTF-8 save, Word
-  (.docx) export, find & replace, on-screen keyboards for 31 scripts.
-* **Private** — no network access, no account, no telemetry, no downloads. Ever.
-* **GitHub dark / light theme** with JetBrains Mono.
+* **Script converter**: Devanagari ⇄ Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada,
+  Malayalam, Sinhala, and romanization to IAST, ISO 15919, ITRANS or simple Roman.
+* **One-time downloads, into folders you choose**: install the app, then Setup downloads the typing
+  models (about 170 MB, every file checked against its SHA-256) and, if you want translation,
+  IndicTrans2 or another model. An offline computer can import them from a folder.
+* **Never loses work**: both views are restored on the next start; UTF-8 save, Word (.docx) export,
+  find & replace, on-screen keyboards for 31 scripts.
+* **Private**: no account, no telemetry. The app goes online only for the downloads you start in
+  Setup; typing and translation run on this computer.
+* **GitHub dark / light theme** with JetBrains Mono, and Noto fonts built in for India's scripts and
+  the others typed here (Chinese, Japanese and Korean use the system's fonts).
 
-| Light theme | Japanese | Arabic + on-screen keyboard |
+| Translate | Japanese | Setup |
 |---|---|---|
-| ![Light theme](docs/screenshots/kannada-light.png) | ![Japanese](docs/screenshots/japanese.png) | ![Arabic](docs/screenshots/arabic-keyboard.png) |
+| ![Translate](docs/screenshots/translate.png) | ![Japanese](docs/screenshots/japanese.png) | ![Setup](docs/screenshots/setup.png) |
 
 ## Install
 
-Download `Universal-Transliterator-1.2.0-x86_64.AppImage` from the
-[latest release](https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/latest), then:
+From the [latest release](https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/latest):
+
+| System | Download | Then |
+|---|---|---|
+| **Windows 10 / 11** (x64) | `Universal.Transliterator_2.0.0_x64-setup.exe` (or the `.msi`) | Run it; no administrator rights needed for the `.exe`. |
+| **Linux**, any distribution | `Universal.Transliterator_2.0.0_amd64.AppImage` | `chmod +x` it and run it. |
+| **Debian, Ubuntu, Mint** | `Universal.Transliterator_2.0.0_amd64.deb` | `sudo apt install ./Universal.Transliterator_2.0.0_amd64.deb` |
+| **Fedora, openSUSE** | `Universal.Transliterator-2.0.0-1.x86_64.rpm` | `sudo dnf install ./Universal.Transliterator-2.0.0-1.x86_64.rpm` |
+
+From a terminal (Linux):
 
 ```bash
-chmod +x Universal-Transliterator-1.2.0-x86_64.AppImage
-./Universal-Transliterator-1.2.0-x86_64.AppImage
-```
-
-Or from a terminal:
-
-```bash
-wget https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/download/v1.2.0/Universal-Transliterator-1.2.0-x86_64.AppImage
-wget https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/download/v1.2.0/SHA256SUMS
+v=2.0.0
+base=https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/download/v$v
+wget "$base/Universal.Transliterator_${v}_amd64.AppImage" "$base/SHA256SUMS"
 sha256sum -c SHA256SUMS --ignore-missing
-chmod +x Universal-Transliterator-1.2.0-x86_64.AppImage
+chmod +x "Universal.Transliterator_${v}_amd64.AppImage"
+./"Universal.Transliterator_${v}_amd64.AppImage"
 ```
 
-The AppImage is self-contained: engines, models, dictionaries and fonts are all inside.
-It is built and tested on Ubuntu 24.04 x86-64 and needs glibc 2.39 or newer, so it runs
-on Ubuntu/Kubuntu 24.04 and later. Other distributions of the same age should work but
-are untested. If FUSE is not available, run it with `--appimage-extract-and-run`. To add
-it to your application menu, use a tool such as
-[Gear Lever](https://github.com/mijorus/gearlever) or AppImageLauncher, or see
-[the user manual](docs/USER-MANUAL.md#desktop-integration).
+Windows (PowerShell):
+
+```powershell
+$v = "2.0.0"
+$setup = "Universal.Transliterator_${v}_x64-setup.exe"
+curl.exe -LO "https://github.com/asrivastava-curatorial-ws/universal-transliterator/releases/download/v$v/$setup"
+Start-Process ".\$setup"
+```
+
+### First start: Setup (once)
+
+The installers are small; the models are downloaded **once, after installing**, into folders you
+choose (another drive is fine):
+
+1. **Typing models** → *Download all* (about 170 MB): ONNX Runtime and IndicXlit (Indian languages),
+   Rime Pinyin (Mandarin, simplified and traditional), Mozc (Japanese). Each can be downloaded or
+   removed on its own. Without them, Indian languages use the exact ITRANS rules, and Korean,
+   Vietnamese, Arabic, Russian, Greek and the other rule-based languages work as they are.
+2. **Translation** (optional, 2–15 GB) → *Set up translation on this computer*: a private Python
+   with PyTorch and IndicTrans2 (or M2M-100, NLLB-200, MADLAD-400, any Hugging Face model) in the
+   translation folder; nothing is installed system-wide. Or point Translate at Ollama.
+
+For a computer without internet, *Download elsewhere…* lists the files (`wget` lines); copy them
+over and use *Import from a folder…*. Setup is always in the menu.
 
 ## Everyday use
 
 | Do this | How |
 |---|---|
+| Transliterate / Translate | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> |
 | Choose a language | <kbd>Ctrl</kbd>+<kbd>L</kbd>, type a few letters, <kbd>Enter</kbd> |
 | Switch back to the previous language | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> |
 | Pick another spelling | click the word, then <kbd>Alt</kbd>+<kbd>1…9</kbd> or click an alternative |
 | Keep a word in English | `{laptop}` or pick *as typed* from the alternatives |
-| AI ⇄ exact ITRANS / IAST (Indic) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
+| AI ⇄ exact ITRANS / IAST; 简 ⇄ 繁; ひらがな ⇄ カタカナ | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
+| Translate what you typed | the 文A button on the output pane |
+| Translate | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in Translate |
 | Copy the result | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> or the green **Copy** button |
 | Convert script / romanize | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> |
 | All shortcuts | <kbd>F1</kbd> |
@@ -77,46 +109,56 @@ Typing schemes per language: [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md
 
 ### Command line
 
-The same engines work in scripts and pipelines:
+The same engines work in scripts and pipelines (on Windows, run `universal-transliterator.exe`
+from the install folder):
 
 ```bash
 universal-transliterator --to hi "mera naam abhisht hai"      # मेरा नाम अभिष्ट है
 echo "vanakkam" | universal-transliterator --to ta              # வணக்கம்
 universal-transliterator --to sa --exact "vasudhaiva kuTumbakam" # वसुधैव कुटुम्बकम्
+universal-transliterator --to ja "toukyou eki"                  # 東京駅
 universal-transliterator --list-languages
+universal-transliterator --install                              # typing models, without the window
+universal-transliterator --models                               # what is installed, and where
+universal-transliterator --self-test
 ```
-
-With the AppImage, call it as `./Universal-Transliterator-1.2.0-x86_64.AppImage --to hi …`.
 
 ## How it works
 
 ```text
-Roman pane ──► tokenizer ──► engine per word ──► learned choices ──► 3-way merge ──► output pane
-               ({braces},     IndicXlit (ONNX, local worker)            (keeps your
-                links)        ITRANS/IAST rules · Rime · libkkc           manual edits)
-                              Korean / Telex / Ge'ez / tables
+Roman pane ─► tokenizer ─► engine per word ─► learned choices ─► 3-way merge ─► output pane
+             ({braces},   IndicXlit (ONNX Runtime, own process)    (keeps your
+              links)      ITRANS/IAST rules · Pinyin · Mozc          manual edits)
+                          Korean / Telex / Ge'ez / tables
+
+Translate:  text ─► lines and sentences ─► IndicTrans2 / M2M-100 / NLLB / MADLAD (local server)
+                                            or an OpenAI-compatible chat server ─► editable pane
 ```
 
-Rust + GTK 4. The IndicXlit model runs in a private child process (Node + ONNX Runtime)
-spoken to over stdin/stdout — there is no socket and no server. See
-[architecture](docs/ARCHITECTURE.md), [performance](docs/PERFORMANCE.md),
-[test report](docs/TEST-REPORT.md) and [security notes](docs/SECURITY-AUDIT.md).
+Tauri 2 (Rust) with a Preact window. The conversion engines are Rust crates; the Mandarin and
+Japanese converters read Rime's and Mozc's open dictionaries with pure-Rust code, so nothing needs a
+system library. Translation models run in a server on 127.0.0.1 that the app starts and stops. See
+[architecture](docs/ARCHITECTURE.md), [test report](docs/TEST-REPORT.md) and
+[privacy and network](docs/PRIVACY-AND-NETWORK.md).
 
 ## Build from source
 
-On Ubuntu / Kubuntu 24.04:
+Windows (with Rust, Node 22, pnpm and the Visual Studio C++ build tools) or Linux (with Rust,
+Node 22, pnpm and the WebKitGTK packages):
 
 ```bash
-sudo apt update
-sudo xargs -a packaging/ubuntu-build-deps.txt apt install -y --no-install-recommends
-./build_release.sh          # tests, self-test, AppImage, SBOM, checksums → dist/
+pnpm install
+pnpm tauri build          # Windows: .exe and .msi; Linux: .deb, .rpm and .AppImage
 ```
 
-Details: [BUILDING.md](BUILDING.md). Publishing a release: [PUBLISHING.md](PUBLISHING.md).
+Details: [BUILDING.md](BUILDING.md). Updating GitHub and publishing a release: [PUBLISHING.md](PUBLISHING.md).
 
 ## Licence
 
-Universal Transliterator is free software under the GNU GPL v3 or later
-([LICENSE](LICENSE)). Bundled components keep their own licences — AI4Bharat IndicXlit
-model and ONNX Runtime (MIT), Rime and libkkc data, Noto fonts and JetBrains Mono
-(SIL OFL 1.1) — see [docs/THIRD-PARTY-LICENSES.md](docs/THIRD-PARTY-LICENSES.md).
+Universal Transliterator is free software under the GNU GPL v3 or later ([LICENSE](LICENSE)).
+Code from [Benchtop](https://github.com/asrivastava-curatorial-ws/benchtop) (MIT, same author) is
+used for the model downloads, the IndicXlit worker and the translation setup. Downloaded models and
+data keep their own licences: IndicXlit and IndicTrans2 (MIT), ONNX Runtime (MIT), Rime data
+(Apache-2.0 and LGPL-3.0), Mozc data (BSD-3-Clause, IPAdic licence), M2M-100 (MIT), NLLB-200 (CC BY-NC 4.0), MADLAD-400
+(Apache 2.0); fonts are Noto and JetBrains Mono (SIL OFL 1.1). See
+[docs/THIRD-PARTY-LICENSES.md](docs/THIRD-PARTY-LICENSES.md).

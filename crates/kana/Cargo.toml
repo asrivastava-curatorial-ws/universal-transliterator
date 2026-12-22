@@ -1,0 +1,9 @@
+[package]
+name = "ut-kana"
+description = "Romaji to kana and kana to kanji from Mozc's open-source dictionary, in plain Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

@@ -1,117 +1,85 @@
 # Architecture
 
-Universal Transliterator is a Rust/GTK 4 application. It runs as one process, plus one
-private child process for the IndicXlit model. Nothing listens on a socket and nothing
-is fetched.
+Universal Transliterator 2 is a Tauri 2 desktop app. One executable holds the window's back end,
+the conversion engines, the command line and the IndicXlit worker; the window is a Preact page
+served from inside the executable.
 
 ```text
-┌──────────────────────────── GTK main thread ────────────────────────────┐
-│ Roman buffer ─(90 ms debounce)─► tokenizer ─► per-word conversion ─┐    │
-│                                    {braces},   learned choice       │    │
-│                                    links       or engine result     ▼    │
-│ Output buffer ◄── minimal edit ◄── 3-way merge ◄── rendered text + span map │
-│      ▲                              (keeps your edits)                   │
-│      └── alternatives bar ◄── word under the cursor (either pane)        │
-└──────────────┬──────────────────────────────────────────────────────────┘
-               │ mpsc channel                        in-process FFI
-               ▼                                     ┌─────────────────────┐
-   "indicxlit-worker" thread ── stdin/stdout ──►     │ librime  (Mandarin)  │
-               │                JSON lines            │ libkkc   (Japanese)  │
-               ▼                                     └─────────────────────┘
-   node worker.js ─► ONNX Runtime ─► IndicXlit encoder/decoder (batched beam search)
+┌──────────────────────── window (src/, Preact + TypeScript) ────────────────────────┐
+│ App: header, view tabs, language picker, menu, status bar, dialogs, Setup          │
+│ Transliterate: Roman editor │ output editor (highlights, find, keyboard, convert)   │
+│ Translate:     source editor │ translation editor (plan → batches → rebuild)        │
+└───────────────┬───────────────────────────────────────────────┬────────────────────┘
+                │ invoke / events (ut://xlit, ut://models, …)    │ translate_request
+┌───────────────▼────────────── src-tauri (Rust) ───────────────▼────────────────────┐
+│ commands.rs   render · alternatives · choose · files · session · models · folders  │
+│ pipeline.rs   Converter: tokens → engine per word → learned → merge                 │
+│ ai/           XlitClient ⇄ worker process (same exe, --ai-worker) running ort       │
+│ models.rs     Store: download (2 addresses, SHA-256), unpack, compile, import       │
+│ indic.rs      translation setup (uv, Python, PyTorch, models) and server lifecycle │
+│ store.rs      settings, session, learned choices; atomic private writes            │
+│ cli.rs        --to, --install, --import, --models, --self-test                     │
+└──────┬─────────────┬──────────────┬──────────────┬─────────────────────────────────┘
+       │             │              │              │
+  crates/text   crates/transliteration   crates/pinyin   crates/kana   crates/keyboards, export
+  merge, tokens  rules, ITRANS/IAST,     Rime dicts →    Mozc dict +
+                 script converter        utdict, Viterbi  connection → utdict, Viterbi
 ```
 
-## Conversion pipeline (`crates/app/src/pipeline.rs`)
+## Typing
 
-1. **Tokenize.** The language's `WordRule` decides what a word is: ASCII letters for the
-   AI model, letters plus ITRANS marks for Exact mode, digits inside words for Arabizi,
-   whole phrases for Japanese, and syllable runs for Pinyin. `{…}` spans, URLs and
-   e-mail addresses are protected (`crates/transliteration/src/tokenize.rs`).
-2. **Convert each word.** A word the user has chosen an alternative for is looked up
-   in the learned store first. The key is the namespace (language, Exact, script
-   variant) plus the normalised word. Otherwise the language's engine gives the
-   primary result:
-   - **IndicXlit** answers come from a per-word cache. Uncached words are sent to the
-     worker in one batch. Until the answer arrives, the Exact (ITRANS) reading stands in
-     and the word is marked *pending*; the GTK loop polls for answers every 30 ms and
-     renders again when they arrive.
-   - **Rules** (`crates/transliteration`): ITRANS/IAST/ISO 15919 → Devanagari → any
-     Brahmic script; Korean RR → Hangul; Vietnamese Telex; Ge'ez syllables; Ol Chiki;
-     table and abjad engines for Greek, Cyrillic, Armenian, Georgian, Hebrew, Arabic
-     and Persian.
-   - **Rime** converts a Pinyin segment, and **libkkc** converts a whole romaji phrase.
-     Both run synchronously through small FFI crates, with results cached per segment.
-3. **Assemble.** Joining the results gives the output text and a span map: for every
-   word, its character range in the Roman pane and in the output. The span map drives
-   the alternatives bar, the word highlight in both panes, and learning.
-4. **Merge.** `ut_text::merge3(previous render, current output, new render)` does a
-   word-level three-way merge. Your manual edits survive as long as the Roman text
-   around them doesn't change. When both sides changed the same word, the new
-   conversion wins for that word.
-5. **Apply.** `minimal_edit` turns the merged text into one replacement of the changed
-   range, applied inside a single user action. The cursor, scroll position and undo
-   history stay intact.
+Each change in the Roman pane is sent with the previous automatic output (`base`) and what the
+output pane holds now (`ours`). `pipeline::Converter::render` tokenizes the Roman text (keeping
+`{braces}`, links and e-mail addresses), converts each word with the language's engine, applies
+learned choices, and returns the new automatic output. `ut_text::merge3(base, ours, new)` keeps the
+user's edits; `ut_text::minimal_edit` turns the result into one replacement, which the window
+applies with `setRangeText` so the caret and selection in the output stay where they are. Word
+spans come back as UTF-16 ranges for highlighting and alternatives.
 
-The command-line mode (`--to`) uses the same converter, synchronously.
-
-## The IndicXlit worker (`resources/indic/worker.js`)
-
-- Protocol: one JSON line per request,
-  `{"id", "lang", "words": [...], "count"}` →
-  `{"id", "ok", "lang", "words": {word: [candidates]}}`.
-- Decoding: batched beam search, with all beams of a word decoded together and the
-  encoder output tiled across the batch. Width is `max(5, min(9, count))`. Search stops
-  early once no unfinished beam can beat the worst kept result under the length
-  penalty `(5+L)/6` at the maximum length. This bound is exact, so results are identical
-  to a full search, about three times faster.
-- Limits: 4,000 words per request, 48 characters per word, a 20,000-entry cache, and
-  at most `2 × length + 6` (capped at 40) decoding steps.
-- ONNX Runtime runs on one intra-op thread with full graph optimisation.
-- The `indicxlit-worker` thread starts Node with the first request: when an AI
-  language is selected, or the first time a session uses one. Sessions that only use
-  other engines never start it.
-
-## State and files
-
-| File | Location | Written |
+| Engine | Where | Data |
 |---|---|---|
-| `settings.json` | `~/.config/universaltransliterator/` | on change |
-| `session.json` | `$XDG_STATE_HOME/universal-transliterator/` or `~/.local/share/universaltransliterator/universal-transliterator/` | every 15 s while changed, and on exit |
-| `learned.json` | `~/.local/share/universaltransliterator/` | when you pick an alternative |
-| Rime user data | `~/.local/share/universaltransliterator/rime/` | first Mandarin use |
+| IndicXlit (21 Indian languages) | `ai/xlit.rs` (beam search, from Benchtop) in a worker process | ONNX Runtime library and the model, from the models folder |
+| Exact ITRANS / IAST, Korean, Telex, Arabic, Persian, Hebrew, Cyrillic, Greek, Armenian, Georgian, Ge'ez, Ol Chiki | `crates/transliteration` | built in |
+| Mandarin | `crates/pinyin`: syllable lattice over the dictionary's codes, unigram costs, K-best | `zh-hans.utdict` / `zh-hant.utdict`, compiled from Rime's dictionaries |
+| Japanese | `crates/kana`: romaji → kana (Mozc's table), Viterbi over Mozc's dictionary with its connection costs; loanword katakana nodes | `ja.utdict`, compiled from Mozc's files |
 
-Every write goes to a temporary file in the same directory, which is then renamed into
-place. The files are mode 0600 and the directories 0700. Values are validated and
-clamped on load, and a damaged file falls back to defaults instead of stopping the app.
+IndicXlit answers arrive asynchronously: the word shows its Exact reading, the worker's answer is
+stored in the shared `Neural` cache, and a `ut://xlit` event makes the window render again. The
+worker is the app's own executable started with `--ai-worker`; it loads ONNX Runtime dynamically
+(`ort` with `load-dynamic`), so the app starts and runs without it.
 
-## User interface (`crates/app/src/app.rs`)
+## Model store
 
-- A header bar holds the language button (a searchable popover: recent languages,
-  regional groups, engine badges), the AI/Exact switch, script-variant selectors, Copy,
-  and the main menu.
-- Two `GtkTextView`s sit in a `GtkPaned`, side by side or stacked. Under them are the
-  alternatives bar, the find/replace bar, the optional on-screen keyboard, and a status
-  line with counts and engine state.
-- Theming uses three CSS providers: the palette (GitHub dark or light, swapped at
-  runtime), the structure, and the editor fonts. The output font stack puts the
-  script's Noto font first and JetBrains Mono after it.
-- `GApplication` keeps a single instance: a second launch opens its files in the
-  running window. `--new-window` starts a separate instance.
+`models.rs` lists each item's files with their sizes, SHA-256 sums and addresses (the original and
+Benchtop's `models-v1` mirror). Installing downloads into `.partial/`, resumes from verified
+partial files, checks every sum, unpacks wheels and archives, compiles dictionaries, then writes an
+`.installed` marker with the format version and sums. Import from a folder runs the same checks on
+files found there. Progress is reported as `ut://models` events (and on standard error from the
+command line).
 
-## AppImage layout
+## Translation
 
-```text
-AppRun                         sets LD_LIBRARY_PATH, XDG_DATA_DIRS, GDK pixbuf loaders,
-                               fontconfig, GSK_RENDERER=cairo and the UT_* data paths
-usr/bin/universal-transliterator
-usr/libexec/universal-transliterator/node
-usr/lib/x86_64-linux-gnu/      GTK 4 and dependencies, librime, libkkc (+ language model),
-                               libnode, gdk-pixbuf loaders (including SVG)
-usr/share/universal-transliterator/indic/   models, ONNX Runtime binding, worker.js
-usr/share/rime-data, usr/share/skk, usr/share/libkkc
-usr/share/fonts/               JetBrains Mono, Noto Sans (Indic, Arabic, Hebrew, Armenian,
-                               Georgian, Thai, Ethiopic, Ol Chiki, Meetei Mayek), Noto CJK
-usr/share/doc/universal-transliterator/   licences, Debian copyright files, SPDX SBOM
-```
+The window cuts the text into pieces (`lib/translate.ts`, from Benchtop): one per line, long lines
+by sentence, keeping blank lines, indentation, list markers and headings; subtitles by cue, keeping
+their times. Batches go to an OpenAI-compatible chat endpoint through the `translate_request`
+command (the window itself has no network access; loopback only unless allowed in Preferences).
+The request carries the pieces both as a chat prompt and in a `benchtop` field that the app's own
+server reads, so the same request works with Ollama and with the local models.
 
-glibc, the GL/EGL/Vulkan stacks and the network GIO modules are not bundled.
+`indic.rs` (from Benchtop) sets up the local server: uv (pinned, checked), a private Python
+3.10–3.12, PyTorch (CPU or CUDA), Transformers and the chosen models in the translation folder, and
+runs `scripts/indictrans2-server.py` on 127.0.0.1. The server is started on demand, watched, and
+stopped with the app.
+
+## Files
+
+Settings (`settings.json`), the session (`session.json`, both views) and learned choices
+(`learned.json`) are written atomically (temporary file and rename), readable only by the user on
+Unix. Settings from 1.x are read (snake_case keys are accepted). Folders: see the user manual.
+
+## Packaging
+
+`tauri.conf.json` builds NSIS and MSI installers on Windows (WebView2 bootstrapper) and AppImage,
+`.deb` and `.rpm` on Linux. `.github/workflows/release.yml` builds them with `tauri-action` on a
+tag, attaches them to a draft release, verifies all five, adds the source archive and
+`SHA256SUMS`, and publishes.

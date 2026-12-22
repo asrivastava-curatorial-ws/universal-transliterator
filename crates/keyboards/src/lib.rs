@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 const BUILTIN_LAYOUTS: &str = include_str!("../data/layouts.json");
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Layout {
     pub id: String,
     pub name: String,
