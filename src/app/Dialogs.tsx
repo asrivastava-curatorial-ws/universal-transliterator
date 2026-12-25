@@ -6,7 +6,7 @@ import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
 import { attempt, notify } from '../ui/toast';
 
-function Toggle({ label, help, checked, onChange, testId }: { label: string; help?: string; checked: boolean; onChange: (value: boolean) => void; testId?: string }) {
+export function Toggle({ label, help, checked, onChange, testId }: { label: string; help?: string; checked: boolean; onChange: (value: boolean) => void; testId?: string }) {
   return (
     <label class="toggle">
       <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} data-testid={testId} />
@@ -75,6 +75,30 @@ export function Preferences({ settings, update, onClose, openSetup }: { settings
       </div>
       <Toggle label="Restore both panes on the next start" help="Text is kept on this computer only" checked={settings.autosave} onChange={(value) => update({ autosave: value })} />
 
+      <h3 class="section-title">Spelling and grammar</h3>
+      <Toggle
+        label="Underline spelling mistakes"
+        help="With the dictionaries downloaded in Setup (F8 goes to the next mistake)"
+        checked={settings.spellCheck}
+        onChange={(value) => update({ spellCheck: value })}
+        testId="pref-spell"
+      />
+      <Toggle
+        label="Check grammar as I type"
+        help="With LanguageTool from Setup, after a pause in typing; F7 checks at any time"
+        checked={settings.grammarCheck}
+        onChange={(value) => update({ grammarCheck: value })}
+        testId="pref-grammar"
+      />
+      <label class="field">
+        <span class="field-label">English spelling</span>
+        <select class="input" value={settings.englishVariant} onChange={(event) => update({ englishVariant: event.currentTarget.value as Settings['englishVariant'] })} data-testid="pref-english">
+          <option value="en-GB">British and Indian (colour, organise)</option>
+          <option value="en-US">American (color, organize)</option>
+        </select>
+      </label>
+      <p class="help">Words you add to the dictionary are kept in the data folder, one list per language.</p>
+
       <h3 class="section-title">Translation</h3>
       <Toggle
         label="Allow a translation server on another computer"
@@ -125,6 +149,13 @@ const SHORTCUTS: readonly (readonly [string, readonly (readonly [string, string]
       ['Ctrl+F / Ctrl+H', 'Find / replace'],
       ['F3 / Shift+F3', 'Next / previous match'],
       ['Ctrl+Shift+K', 'Convert script or romanize'],
+    ],
+  ],
+  [
+    'Spelling and grammar',
+    [
+      ['F7', 'Check spelling and grammar now'],
+      ['F8 / Shift+F8', 'Next / previous mistake'],
     ],
   ],
   [
@@ -198,6 +229,8 @@ export function About({ onClose }: { onClose: () => void }) {
         <li>Rime Pinyin dictionaries: pinyin_simp (Apache-2.0), luna_pinyin and essay (LGPL-3.0)</li>
         <li>Mozc dictionary and connection costs (BSD-3-Clause, the IPAdic licence, public domain)</li>
         <li>Translation: AI4Bharat IndicTrans2 (MIT), M2M-100 (MIT), NLLB-200 (CC BY-NC 4.0), MADLAD-400 (Apache 2.0), via PyTorch and Hugging Face Transformers</li>
+        <li>Spelling: Hunspell dictionaries from LibreOffice (each under its own free licence; see Setup), read by spellbook (MPL-2.0)</li>
+        <li>Grammar: LanguageTool (LGPL-2.1-or-later) on Eclipse Temurin Java (GPL-2.0 with the Classpath Exception)</li>
         <li>Fonts: JetBrains Mono and Google Noto (SIL Open Font License)</li>
       </ul>
       {info && (
@@ -206,7 +239,7 @@ export function About({ onClose }: { onClose: () => void }) {
           <dd>
             <code>{info.configDir}</code>
           </dd>
-          <dt>Typing models</dt>
+          <dt>Models and dictionaries</dt>
           <dd>
             <code>{info.modelsDir}</code>
           </dd>

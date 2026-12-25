@@ -26,6 +26,11 @@ export interface Settings {
   translateModel: string;
   translateContext: string;
   allowRemoteServer: boolean;
+  /** Underline misspelled words (Hunspell dictionaries from Setup). */
+  spellCheck: boolean;
+  /** Check grammar with LanguageTool after a pause in typing (F7 checks at any time). */
+  grammarCheck: boolean;
+  englishVariant: 'en-GB' | 'en-US';
 }
 
 export interface Session {
@@ -138,7 +143,7 @@ export interface Part {
 
 export interface ModelItem {
   id: string;
-  kind: 'runtime' | 'xlit' | 'simplified' | 'traditional' | 'japanese' | 'tool';
+  kind: 'runtime' | 'xlit' | 'simplified' | 'traditional' | 'japanese' | 'tool' | 'spelling' | 'java' | 'grammar';
   name: string;
   description: string;
   languages: string;
@@ -205,6 +210,54 @@ export interface IndicServerEvent {
   message?: string | null;
 }
 
+export interface Misspelling {
+  /** UTF-16 offsets into the checked text. */
+  start: number;
+  end: number;
+  word: string;
+}
+
+export interface GrammarIssue {
+  /** UTF-16 offsets into the checked text. */
+  start: number;
+  end: number;
+  message: string;
+  shortMessage: string;
+  replacements: string[];
+  rule: string;
+  ruleDescription: string;
+  /** misspelling, grammar, style, typographical, uncategorized… */
+  issueType: string;
+  category: string;
+  /** Found by LanguageTool's own spell checker. */
+  spelling: boolean;
+}
+
+export interface GrammarStatus {
+  /** Java and LanguageTool are both downloaded. */
+  installed: boolean;
+  running: boolean;
+  starting: boolean;
+  port: number | null;
+  message: string | null;
+  /** The app's language codes LanguageTool checks. */
+  languages: string[];
+}
+
+export interface SpellingLanguage {
+  /** The app's language code (typed or translated). */
+  language: string;
+  /** Its dictionary's item id (spell-hi…). */
+  id: string;
+  name: string;
+  installed: boolean;
+}
+
+export interface ProofingStatus {
+  spelling: SpellingLanguage[];
+  grammar: GrammarStatus;
+}
+
 /** Errors from commands arrive as strings; this keeps them readable. */
 export function errorText(error: unknown): string {
   if (typeof error === 'string') return error;
@@ -250,6 +303,12 @@ export const api = {
   downloadCommands: () => invoke<string>('download_commands'),
   translateRequest: (url: string, body: string) => invoke<string>('translate_request', { url, body }),
   openLink: (url: string) => invoke<void>('open_link', { url }),
+  proofingStatus: () => invoke<ProofingStatus>('proofing_status'),
+  spellCheck: (language: string, text: string) => invoke<Misspelling[] | null>('spell_check', { language, text }),
+  spellSuggest: (language: string, word: string) => invoke<string[]>('spell_suggest', { language, word }),
+  spellAdd: (language: string, word: string) => invoke<void>('spell_add', { language, word }),
+  grammarCheck: (language: string, text: string) => invoke<GrammarIssue[] | null>('grammar_check', { language, text }),
+  grammarStop: () => invoke<void>('grammar_stop'),
   indicStatus: () => invoke<IndicStatus>('indic_status'),
   indicSize: () => invoke<number>('indic_size'),
   indicSetup: (options: { token?: string; gpu: boolean; modelsOnly?: boolean; models?: string[] }) => invoke<void>('indic_setup', { options }),

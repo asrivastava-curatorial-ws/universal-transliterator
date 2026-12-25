@@ -4,7 +4,7 @@
  * merge in the engine).  Click a word, or press Alt+1…9, for alternatives.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { api, type Candidate, type Language, type Options, type RenderResponse, type Settings, type Span } from '../api';
+import { api, type Candidate, type Language, type Options, type ProofingStatus, type RenderResponse, type Settings, type Span } from '../api';
 import { copyText } from '../lib/clipboard';
 import { charCount, fontStack, lineCol, MONO_STACK, translationCode, wordCount } from '../lib/text';
 import { TRANSLATION_LANGUAGES } from '../lib/translate';
@@ -14,6 +14,7 @@ import { ConvertDialog } from './ConvertDialog';
 import { Editor, type Mark, revealMark } from './Editor';
 import { FindBar } from './FindBar';
 import { Keyboard, typeInto } from './Keyboard';
+import { checkPane, currentIssue, goToIssue, ProofBar, replaceIssue, underlinesFor, useProofing } from './Proofing';
 
 export interface TransliterateState {
   roman: string;
@@ -56,6 +57,9 @@ export function Transliterate({
   onStatus,
   xlitSignal,
   modelsSignal,
+  proofingStatus,
+  openSetup,
+  onProofingRan,
 }: {
   active: boolean;
   settings: Settings;
@@ -70,6 +74,10 @@ export function Transliterate({
   xlitSignal: number;
   /** Changes when typing models were installed or removed. */
   modelsSignal: number;
+  proofingStatus: ProofingStatus | null;
+  openSetup: () => void;
+  /** LanguageTool answered (it may have just started). */
+  onProofingRan: () => void;
 }) {
   const [roman, setRoman] = useState(initial.roman);
   const [output, setOutput] = useState(initial.output);
@@ -185,6 +193,15 @@ export function Transliterate({
       notify(settings.learningEnabled ? `${span.word} → ${candidate.text} · remembered` : `${span.word} → ${candidate.text}`);
     });
   };
+
+  /* ------------------------------------------------- spelling, grammar -- */
+
+  // The word being typed in the Roman pane is checked once it is finished.
+  const romanCaret = romanArea.current?.selectionStart ?? roman.length;
+  const typing = focus === 'roman' && span && output === auto.current && romanCaret === span.roman[1] ? { start: span.output[0], end: span.output[1] } : null;
+  const proofLanguage = language ? translationCode(language.id, options.traditional) : null;
+  const proof = useProofing({ text: output, language: proofLanguage, status: proofingStatus, settings, enabled: active, hold: typing, onGrammarRan: onProofingRan });
+  const issue = currentIssue(proof, outputArea.current, focus === 'output');
 
   /* -------------------------------------------------------------- state -- */
 
@@ -321,6 +338,15 @@ export function Transliterate({
       } else if (ctrl && event.shiftKey && event.code === 'KeyN') {
         event.preventDefault();
         clearAll();
+      } else if (event.key === 'F7' && !ctrl) {
+        event.preventDefault();
+        checkPane(proof, language?.name ?? '');
+      } else if (event.key === 'F8' && !ctrl) {
+        event.preventDefault();
+        goToIssue(outputArea.current, proof, event.shiftKey, () => {
+          setFocus('output');
+          setCaretTick((t) => t + 1);
+        });
       }
     };
     window.addEventListener('keydown', onKey);
@@ -422,6 +448,7 @@ export function Transliterate({
             value={output}
             onInput={onOutput}
             marks={outputMarks}
+            underlines={underlinesFor(proof.issues, issue)}
             font={outputFont}
             fontSize={Math.round(settings.fontSize * (language?.font === 'Noto Nastaliq Urdu' ? 1.05 : 1.1))}
             lineHeight={language?.font === 'Noto Nastaliq Urdu' ? 2.2 : 1.7}
@@ -433,6 +460,22 @@ export function Transliterate({
             onCaret={() => setCaretTick((t) => t + 1)}
             onFocus={() => setFocus('output')}
             testId="output-text"
+          />
+          <ProofBar
+            proofing={proof}
+            current={issue}
+            font={outputFont}
+            dir={rtl ? 'rtl' : 'ltr'}
+            spellCheckOn={settings.spellCheck}
+            onReplace={(found, text) => replaceIssue(outputArea.current, found, text)}
+            onGo={(backwards) =>
+              goToIssue(outputArea.current, proof, backwards, () => {
+                setFocus('output');
+                setCaretTick((t) => t + 1);
+              })
+            }
+            onSetup={openSetup}
+            testId="output-proof"
           />
         </div>
       </div>

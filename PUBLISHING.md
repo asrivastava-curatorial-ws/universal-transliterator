@@ -1,7 +1,7 @@
 # Updating GitHub and publishing a release
 
-These steps bring `asrivastava-curatorial-ws/universal-transliterator` from 1.2.0 to 2.0.0 and let
-GitHub Actions build and publish the Windows and Linux installers. They use git and the GitHub CLI
+These steps bring `asrivastava-curatorial-ws/universal-transliterator` to 2.1.0 (from 2.0.0, or
+straight from 1.2.0) and let GitHub Actions build and publish the Windows and Linux installers. They use git and the GitHub CLI
 (`gh`) on Linux; the same commands work in Git Bash on Windows.
 
 ## 0. Once per computer
@@ -18,9 +18,9 @@ git config --global user.name  "a.srivastava2"
 git config --global user.email "a.srivastava@ncsm.gov.in"
 ```
 
-## 1. Put 2.0.0 into the repository
+## 1. Put 2.1.0 into the repository
 
-Use the patch (keeps history: one commit on top of 1.2.0) or the source archive.
+Use a patch (keeps history: one commit per version) or the source archive.
 
 ### A. With the patch (recommended)
 
@@ -30,9 +30,25 @@ git config user.name  "a.srivastava2"
 git config user.email "a.srivastava@ncsm.gov.in"
 git checkout main
 git pull --ff-only
-git log -1 --format=%H                              # 18d854632d3cf9507c41d1c9690e180961536517 (1.2.0)
-git am ~/Downloads/universal-transliterator-2.0.0.patch
-git log --stat -1 | head -20                        # "Universal Transliterator 2.0.0: Windows, translation, Setup"
+git log -1 --format=%s                              # which version the clone is at
+```
+
+If it says **Universal Transliterator 2.0.0: Windows, translation, Setup** (2.0.0 is pushed):
+
+```bash
+git am ~/Downloads/universal-transliterator-2.1.0.patch
+```
+
+If it is still **1.2.0** (2.0.0 was never pushed), apply both versions in one go:
+
+```bash
+git am ~/Downloads/universal-transliterator-1.2.0-to-2.1.0.patch
+```
+
+Then:
+
+```bash
+git log --oneline -3                                # "Universal Transliterator 2.1.0: spelling and grammar" on top
 ```
 
 If `git am` stops (the clone has other changes), run `git am --abort` and use B.
@@ -43,9 +59,9 @@ If `git am` stops (the clone has other changes), run `git am --abort` and use B.
 cd ~/universal-transliterator
 git checkout main && git pull --ff-only
 git rm -r -q --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-tar -xzf ~/Downloads/universal-transliterator-2.0.0-source.tar.gz --strip-components=1
+tar -xzf ~/Downloads/universal-transliterator-2.1.0-source.tar.gz --strip-components=1
 git add -A
-git commit -m "Universal Transliterator 2.0.0: Windows, translation, Setup"
+git commit -m "Universal Transliterator 2.1.0: spelling and grammar"
 ```
 
 ## 2. Check it builds (optional)
@@ -66,8 +82,8 @@ git push origin main
 gh run list --workflow ci.yml --limit 1             # CI: checks and tests on Linux and Windows
 sleep 15 && gh run watch "$(gh run list --workflow ci.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
 
-git tag -a v2.0.0 -m "Universal Transliterator 2.0.0"
-git push origin v2.0.0
+git tag -a v2.1.0 -m "Universal Transliterator 2.1.0"
+git push origin v2.1.0
 sleep 15 && gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
@@ -77,8 +93,8 @@ all five are there, adds the source archive and `SHA256SUMS`, and publishes the 
 about 20–30 minutes. Then:
 
 ```bash
-gh release view v2.0.0
-gh release view v2.0.0 --web
+gh release view v2.1.0
+gh release view v2.1.0 --web
 ```
 
 ### If something goes wrong
@@ -89,32 +105,33 @@ gh release view v2.0.0 --web
   ```bash
   gh api -X PUT repos/asrivastava-curatorial-ws/universal-transliterator/actions/permissions/workflow \
     -f default_workflow_permissions=write
-  gh workflow run release.yml -f tag=v2.0.0 -f platform=all
+  gh workflow run release.yml -f tag=v2.1.0 -f platform=all
   ```
 
   (Or on the website: *Settings → Actions → General → Workflow permissions → Read and write*.)
 * **One platform failed**: fix it, push, then rebuild only that platform; the draft keeps the
-  other installers. Publish with the `all` run (or `gh release edit v2.0.0 --draft=false`) once
+  other installers. Publish with the `all` run (or `gh release edit v2.1.0 --draft=false`) once
   every installer is attached:
 
   ```bash
-  gh workflow run release.yml -f tag=v2.0.0 -f platform=windows
+  gh workflow run release.yml -f tag=v2.1.0 -f platform=windows
   ```
 
 * **A tag must point at a fixed commit**: move it and build again.
 
   ```bash
-  git tag -fa v2.0.0 -m "Universal Transliterator 2.0.0" && git push -f origin v2.0.0
+  git tag -fa v2.1.0 -m "Universal Transliterator 2.1.0" && git push -f origin v2.1.0
   ```
 
-* **The old 1.2.0 release** stays as it is (its AppImage keeps working); 2.0.0 becomes *Latest*.
+* **Earlier releases** stay as they are; 2.1.0 becomes *Latest*. Installing 2.1.0 over 2.0.0 keeps
+  the settings, the session and the downloaded models.
 
 ## 4. Describe the repository (once)
 
 ```bash
 gh repo edit asrivastava-curatorial-ws/universal-transliterator \
-  --description "Offline transliteration (42 languages) and translation for Windows and Linux: IndicXlit, IndicTrans2, Pinyin, Mozc" \
-  --add-topic transliteration,translation,indic,indictrans2,input-method,tauri,rust,offline,windows,linux
+  --description "Offline transliteration (42 languages), translation, spelling and grammar for Windows and Linux: IndicXlit, IndicTrans2, Hunspell, LanguageTool" \
+  --add-topic transliteration,translation,indic,indictrans2,input-method,spellcheck,languagetool,tauri,rust,offline
 ```
 
 ## Later releases

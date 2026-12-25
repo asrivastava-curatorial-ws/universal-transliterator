@@ -32,7 +32,7 @@ fn replace(word: &str, table: Pairs, fold_case: bool) -> String {
                     .iter()
                     .copied()
                     .eq(latin.chars())
-                && best.map_or(true, |(length, _)| count > length)
+                && best.is_none_or(|(length, _)| count > length)
             {
                 best = Some((count, native));
             }
@@ -743,7 +743,7 @@ fn abjad(word: &str, kind: Abjad, keep_short_a: bool, short_iu: bool) -> String 
                     .iter()
                     .copied()
                     .eq(latin.chars())
-                && best.map_or(true, |(length, _)| count > length)
+                && best.is_none_or(|(length, _)| count > length)
             {
                 best = Some((count, native));
             }

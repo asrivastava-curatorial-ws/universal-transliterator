@@ -6,7 +6,7 @@
  * such as Ollama.  Layout, lists and subtitle timing are kept.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { api, errorText, type IndicStatus, indicAddress, on, type Settings } from '../api';
+import { api, errorText, type IndicStatus, indicAddress, on, type ProofingStatus, type Settings } from '../api';
 import { copyText } from '../lib/clipboard';
 import { parseChatReply } from '../lib/subtitles';
 import { charCount, isRtlLanguage, lineCol, translationFont, translationFontFamily, wordCount } from '../lib/text';
@@ -30,6 +30,7 @@ import { ConvertDialog } from './ConvertDialog';
 import { Editor, type Mark, revealMark } from './Editor';
 import { FindBar } from './FindBar';
 import { typeInto } from './Keyboard';
+import { checkPane, currentIssue, goToIssue, ProofBar, replaceIssue, underlinesFor, useProofing } from './Proofing';
 import type { ViewActions } from './Transliterate';
 
 export interface TranslateState {
@@ -96,6 +97,8 @@ export function Translate({
   onStatus,
   openSetup,
   indicSignal,
+  proofingStatus,
+  onProofingRan,
 }: {
   active: boolean;
   settings: Settings;
@@ -109,6 +112,9 @@ export function Translate({
   openSetup: () => void;
   /** Changes when the translation setup or server changed. */
   indicSignal: number;
+  proofingStatus: ProofingStatus | null;
+  /** LanguageTool answered (it may have just started). */
+  onProofingRan: () => void;
 }) {
   const [source, setSource] = useState(initial.source);
   const [translation, setTranslation] = useState(initial.translation);
@@ -161,6 +167,14 @@ export function Translate({
   const subtitles = subtitleFormat(source);
   const fromCode = settings.translateFrom === 'auto' ? detected : settings.translateFrom;
   const toCode = settings.translateTo;
+
+  /* ------------------------------------------------- spelling, grammar -- */
+
+  const sourceProof = useProofing({ text: source, language: fromCode, status: proofingStatus, settings, enabled: active, onGrammarRan: onProofingRan });
+  const outputProof = useProofing({ text: translation, language: toCode, status: proofingStatus, settings, enabled: active && !busy, onGrammarRan: onProofingRan });
+  const sourceIssue = currentIssue(sourceProof, sourceArea.current, focus === 'source');
+  const outputIssue = currentIssue(outputProof, outputArea.current, focus === 'translation');
+  const languageName = (code: string | null) => (code ? translationLanguage(code).name : '');
 
   const modelStatus = (): { kind: 'ready' | 'busy' | 'warning'; text: string } => {
     if (busy) return { kind: 'busy', text: phase || 'Translating…' };
@@ -327,6 +341,16 @@ export function Translate({
       } else if (ctrl && event.shiftKey && event.code === 'KeyK') {
         event.preventDefault();
         setConvert(true);
+      } else if ((event.key === 'F7' || event.key === 'F8') && !ctrl) {
+        event.preventDefault();
+        const inSource = focus === 'source';
+        const proof = inSource ? sourceProof : outputProof;
+        if (event.key === 'F7') checkPane(proof, languageName(inSource ? fromCode : toCode));
+        else
+          goToIssue(inSource ? sourceArea.current : outputArea.current, proof, event.shiftKey, () => {
+            setFocus(inSource ? 'source' : 'translation');
+            setCaretTick((t) => t + 1);
+          });
       }
     };
     window.addEventListener('keydown', onKey);
@@ -398,6 +422,7 @@ export function Translate({
           <Editor
             value={source}
             onInput={(value) => setSource(value)}
+            underlines={underlinesFor(sourceProof.issues, sourceIssue)}
             font={fromFont}
             fontSize={settings.fontSize}
             dir="auto"
@@ -406,8 +431,24 @@ export function Translate({
             textareaRef={sourceArea}
             onCaret={() => setCaretTick((t) => t + 1)}
             onFocus={() => setFocus('source')}
-            spellcheck
+            spellcheck={!sourceProof.spelling}
             testId="translate-source"
+          />
+          <ProofBar
+            proofing={sourceProof}
+            current={sourceIssue}
+            font={fromFont}
+            dir="auto"
+            spellCheckOn={settings.spellCheck}
+            onReplace={(found, text) => replaceIssue(sourceArea.current, found, text)}
+            onGo={(backwards) =>
+              goToIssue(sourceArea.current, sourceProof, backwards, () => {
+                setFocus('source');
+                setCaretTick((t) => t + 1);
+              })
+            }
+            onSetup={openSetup}
+            testId="source-proof"
           />
         </div>
         <div class="pane" data-testid="translation-pane">
@@ -465,6 +506,7 @@ export function Translate({
               setModified(true);
             }}
             marks={outputMarks}
+            underlines={underlinesFor(outputProof.issues, outputIssue)}
             font={toFont}
             fontSize={Math.round(settings.fontSize * 1.05)}
             lineHeight={toCode === 'ur' ? 2.2 : 1.7}
@@ -476,8 +518,24 @@ export function Translate({
             textareaRef={outputArea}
             onCaret={() => setCaretTick((t) => t + 1)}
             onFocus={() => setFocus('translation')}
-            spellcheck
+            spellcheck={!outputProof.spelling}
             testId="translate-output"
+          />
+          <ProofBar
+            proofing={outputProof}
+            current={outputIssue}
+            font={toFont}
+            dir={isRtlLanguage(toCode) ? 'rtl' : 'auto'}
+            spellCheckOn={settings.spellCheck}
+            onReplace={(found, text) => replaceIssue(outputArea.current, found, text)}
+            onGo={(backwards) =>
+              goToIssue(outputArea.current, outputProof, backwards, () => {
+                setFocus('translation');
+                setCaretTick((t) => t + 1);
+              })
+            }
+            onSetup={openSetup}
+            testId="translation-proof"
           />
         </div>
       </div>

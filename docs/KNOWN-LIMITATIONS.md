@@ -21,8 +21,10 @@
   its folder and choose it as the translation folder.
 - Chinese and Japanese dictionaries are compiled on the computer after downloading (a few
   seconds each).
-- Moving the typing models folder does not move the files: choose the new folder, then download or
+- Moving the models folder does not move the files: choose the new folder, then download or
   import into it (or copy the old folder's contents there first).
+- The spelling dictionaries come from `raw.githubusercontent.com`, which a few networks block;
+  *Download elsewhere* and *Import from a folder* work for them too (and for LanguageTool).
 
 ## Conversion quality
 
@@ -54,6 +56,26 @@
 - The text is sent only to the translation server on this computer, unless you allow a server on
   another computer in Preferences.
 
+## Spelling and grammar
+
+- **Dictionaries**: LibreOffice's collection has no Malayalam or Urdu dictionary, and its Odia and
+  Punjabi lists are too small to use (about 1,000 and 2,000 words), so those are not offered.
+  Kannada's list is small (about 10,000 words) and flags many correct words; the Tamil, Sanskrit
+  and other Indian lists also miss some inflected forms and names. *Add to dictionary* fixes this
+  word by word.
+- The dictionaries are cleaned up when installed (converted to UTF-8, with miscounted affix groups
+  and a few broken rules mended), because some were written for older Hunspell versions.
+- Hunspell checks words one at a time; it does not know grammar or context, so a real word in the
+  wrong place (*there* for *their*) is only caught by LanguageTool, and only in its languages.
+- **LanguageTool** covers Tamil among India's languages, and none of the others. It needs about
+  700 MB of memory while it runs; on a computer with 4 GB, stop it in Setup when you do not need
+  it. Its first check after starting takes a few seconds. Automatic grammar checks stop at 60,000
+  characters (F7 checks up to 300,000).
+- LanguageTool's spell checker also runs for its languages; its findings replace Hunspell's for the
+  same word, and *Add to dictionary* covers both.
+- *Ignore* lasts until the app is closed; *Add to dictionary* is permanent (the word lists are in
+  `spelling/` in the data folder, one word per line, and can be edited).
+
 ## Editing
 
 - If you edit a word in the output and then change the same word in the Roman pane, the new
@@ -61,5 +83,5 @@
 - The Roman pane converts up to 1 MB of text; files up to 16 MB can be opened and saved.
 - Undo in the output pane covers your own edits; a change made by the conversion (when you type on
   the left) is not undone with Ctrl+Z.
-- There is no spell checker for Indian scripts, printing or PDF export. Word export writes one
+- There is no printing or PDF export. Word export writes one
   paragraph per line with the script's font and right-to-left settings, without other formatting.

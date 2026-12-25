@@ -9,7 +9,7 @@ Linux installers. GitHub Actions builds the released installers (see
 
 | | Windows 10 / 11 | Linux (Ubuntu 22.04 or later, Debian 12, Fedora 39…) |
 |---|---|---|
-| Rust | [rustup](https://rustup.rs/) (stable, 1.80 or newer) | [rustup](https://rustup.rs/) |
+| Rust | [rustup](https://rustup.rs/) (stable, 1.94 or newer) | [rustup](https://rustup.rs/) |
 | C/C++ tools | Visual Studio 2022 Build Tools, "Desktop development with C++" | `build-essential` (or `gcc`) |
 | Node.js | 20.19 or newer (22 recommended) | 20.19 or newer (22 recommended) |
 | pnpm | `corepack enable` (uses the version in `package.json`) | `corepack enable` |
@@ -48,7 +48,7 @@ The installers are in `target/release/bundle/`:
 
 | System | Files |
 |---|---|
-| Windows | `nsis/Universal Transliterator_2.0.0_x64-setup.exe`, `msi/Universal Transliterator_2.0.0_x64_en-US.msi` |
+| Windows | `nsis/Universal Transliterator_2.1.0_x64-setup.exe`, `msi/Universal Transliterator_2.1.0_x64_en-US.msi` |
 | Linux | `appimage/…_amd64.AppImage`, `deb/…_amd64.deb`, `rpm/…x86_64.rpm` |
 
 Only some of them: `pnpm tauri build --bundles appimage` (or `deb`, `rpm`, `nsis`, `msi`).
@@ -72,6 +72,13 @@ The self-test checks the rule-based engines, the script converter, the edit-pres
 storage and Word export, and every downloaded engine that is installed (IndicXlit, Pinyin, Mozc).
 To test those too: `universal-transliterator --install` first (about 170 MB).
 
+Spelling and grammar from the command line (after `--install spelling grammar`, 176 + 310 MB):
+
+```bash
+target/release/universal-transliterator --spell hi "संग्रहलय में विज्ञान"
+target/release/universal-transliterator --grammar en "This are a exhibit."
+```
+
 ## Layout
 
 ```text
@@ -84,7 +91,8 @@ crates/pinyin        Mandarin: Pinyin to characters over Rime's dictionaries (pu
 crates/kana          Japanese: romaji to kana, kana–kanji over Mozc's dictionary (pure Rust)
 crates/keyboards     on-screen keyboard layouts
 crates/export        Word (.docx) export
-scripts/             the translation server (indictrans2-server.py) and an SBOM generator
+scripts/             the translation server (indictrans2-server.py), the dictionary catalogue
+                     generator (gen_spelling.py) and an SBOM generator
 ```
 
 ## Models and data
@@ -100,5 +108,15 @@ in `src-tauri/src/models.rs` (each with a SHA-256 sum and a second address on Be
 * Mozc's `dictionary00–09.txt`, `connection_single_column.txt` and `id.def`, compiled into
   `ja.utdict`
 
+* 35 Hunspell dictionaries from LibreOffice's repository at one commit
+  (`src-tauri/src/catalogue/spelling.rs`, written by `scripts/gen_spelling.py`), cleaned up on the
+  computer into `dictionary.aff` / `dictionary.dic`
+* LanguageTool 6.8 (`languagetool-standalone-6.8.zip` from Maven Central) and the Eclipse Temurin
+  21 JRE for the platform (Adoptium's GitHub releases)
+
 The translation setup (`src-tauri/src/indic.rs`, from Benchtop) downloads uv, a private Python,
 PyTorch, Transformers and the Hugging Face models into the translation folder.
+
+To move to a newer LibreOffice commit, check out its dictionaries (see the top of
+`scripts/gen_spelling.py`), change `COMMIT` and run
+`python3 scripts/gen_spelling.py /tmp/lodict src-tauri/src/catalogue/spelling.rs && cargo fmt`.

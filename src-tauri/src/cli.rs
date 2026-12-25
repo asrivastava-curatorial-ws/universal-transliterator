@@ -21,12 +21,15 @@ Usage:
         --native-digits    the script's own digits
   universal-transliterator --list-languages      language codes
   universal-transliterator --models              what is installed, and where
-  universal-transliterator --install [ID…]       download typing models (all when no ID)
+  universal-transliterator --install [WHAT…]     download: typing (the default), spelling,
+                                                 grammar, all, or item ids from --models
   universal-transliterator --import FOLDER       install from files downloaded elsewhere
+  universal-transliterator --spell LANG [TEXT…]  misspelled words, with suggestions
+  universal-transliterator --grammar LANG [TEXT…] LanguageTool's findings (starts it briefly)
   universal-transliterator --self-test           check every engine on this computer
   universal-transliterator --version
 
-Typing models and dictionaries are downloaded once, in the window's Setup.";
+Models and dictionaries are downloaded once, in the window's Setup (or with --install).";
 
 const COMMANDS: &[&str] = &[
     "--to",
@@ -35,6 +38,8 @@ const COMMANDS: &[&str] = &[
     "--models",
     "--install",
     "--import",
+    "--spell",
+    "--grammar",
     "--diagnostics",
     "--self-test",
     "--version",
@@ -107,6 +112,8 @@ pub fn main(args: Vec<String>) -> i32 {
         "--self-test" => self_test(),
         "--install" => install(&rest),
         "--import" => import(&rest),
+        "--spell" => spell(&rest),
+        "--grammar" => grammar(&rest),
         "--to" | "-t" => convert(&args[1..]),
         _ => {
             eprintln!(
@@ -155,9 +162,11 @@ fn diagnostics() {
         let folder = paths.models_dir(&settings);
         text.push_str(&format!("settings: {}\n", paths.settings_file().display()));
         text.push_str(&format!("models folder: {}\n", folder.display()));
-        for status in Store::new(folder).status() {
+        let statuses = Store::new(folder).status();
+        let width = statuses.iter().map(|s| s.item.id.len()).max().unwrap_or(10);
+        for status in statuses {
             text.push_str(&format!(
-                "  {:<10} {}  {}\n",
+                "  {:<width$} {}  {}\n",
                 status.item.id,
                 if status.installed {
                     "installed    "
@@ -173,6 +182,117 @@ fn diagnostics() {
         ));
     }
     out(&text);
+}
+
+/// LANG and the text (the rest of the arguments, or standard input).
+fn language_and_text(args: &[String]) -> Option<(String, String)> {
+    let language = args.first()?.clone();
+    let text = if args.len() > 1 {
+        args[1..].join(" ")
+    } else {
+        let mut input = String::new();
+        std::io::stdin()
+            .take(16 * 1024 * 1024)
+            .read_to_string(&mut input)
+            .ok()?;
+        input
+    };
+    Some((language, text))
+}
+
+/// `--spell LANG [TEXT…]`: one misspelled word per line, with suggestions.
+fn spell(args: &[String]) -> i32 {
+    let Some((language, text)) = language_and_text(args) else {
+        eprintln!("Usage: --spell LANG [TEXT…] (or the text on standard input)");
+        return 2;
+    };
+    let Some((paths, settings)) = paths_and_settings() else {
+        eprintln!("No profile folder.");
+        return 1;
+    };
+    let models = paths.models_dir(&settings);
+    let store = Store::new(models.clone());
+    let installed = |id: &str| models::find(id).is_some_and(|item| store.is_installed(item));
+    let Some(id) = crate::spell::dictionary_for(&language, &settings.english_variant, &installed)
+    else {
+        eprintln!("There is no spelling dictionary for \"{language}\".");
+        return 2;
+    };
+    if !installed(&id) {
+        eprintln!("The dictionary is not installed: universal-transliterator --install {id}");
+        return 1;
+    }
+    let speller = crate::spell::Speller::default();
+    match speller.check(&models, &paths.data_dir, &id, &text) {
+        Ok(found) => {
+            let mut lines = String::new();
+            for misspelling in &found {
+                let suggestions = speller
+                    .suggest(&models, &id, &misspelling.word)
+                    .unwrap_or_default();
+                lines.push_str(&format!(
+                    "{}\t{}\n",
+                    misspelling.word,
+                    suggestions.join(", ")
+                ));
+            }
+            out(&lines);
+            i32::from(!found.is_empty())
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
+}
+
+/// `--grammar LANG [TEXT…]`: LanguageTool's findings, one per line.
+fn grammar(args: &[String]) -> i32 {
+    let Some((language, text)) = language_and_text(args) else {
+        eprintln!("Usage: --grammar LANG [TEXT…] (or the text on standard input)");
+        return 2;
+    };
+    let Some((paths, settings)) = paths_and_settings() else {
+        eprintln!("No profile folder.");
+        return 1;
+    };
+    let Some(code) = crate::grammar::lt_language(&language, &settings.english_variant) else {
+        eprintln!("LanguageTool does not check \"{language}\".");
+        return 2;
+    };
+    let models = paths.models_dir(&settings);
+    if crate::grammar::installed(&models).is_none() {
+        eprintln!("LanguageTool is not installed: universal-transliterator --install grammar");
+        return 1;
+    }
+    let grammar = crate::grammar::Grammar::default();
+    eprintln!("Starting LanguageTool…");
+    let result = tauri::async_runtime::block_on(grammar.check(&models, code, &text));
+    grammar.stop();
+    match result {
+        Ok(issues) => {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let mut lines = String::new();
+            for issue in &issues {
+                let found = String::from_utf16_lossy(
+                    &units[issue.start.min(units.len())..issue.end.min(units.len())],
+                );
+                lines.push_str(&format!(
+                    "{}\t{}\t{}\t{}\n",
+                    found,
+                    issue.issue_type,
+                    issue.message,
+                    issue.replacements.join(", ")
+                ));
+            }
+            out(&lines);
+            i32::from(!issues.is_empty())
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
 }
 
 fn models_folder() -> std::path::PathBuf {
@@ -207,15 +327,23 @@ fn progress_printer() -> impl Fn(models::Progress) + Sync {
     }
 }
 
-/// `--install [ID…]`: downloads and checks the typing models (all when no ID is given).
+/// `--install [WHAT…]`: downloads and checks items: groups (typing, spelling, grammar,
+/// all) or item ids; the typing models when nothing is named.
 fn install(ids: &[String]) -> i32 {
     let items: Vec<&models::Item> = if ids.is_empty() {
-        models::ITEMS.iter().collect()
+        models::group("typing").unwrap_or_default()
     } else {
-        let mut items = Vec::new();
+        let mut items: Vec<&models::Item> = Vec::new();
         for id in ids {
-            match models::find(id) {
-                Some(item) => items.push(item),
+            let found = models::group(id).or_else(|| models::find(id).map(|item| vec![item]));
+            match found {
+                Some(group) => {
+                    for item in group {
+                        if !items.iter().any(|known| known.id == item.id) {
+                            items.push(item);
+                        }
+                    }
+                }
                 None => {
                     eprintln!("Unknown item \"{id}\". Run --models to see them.");
                     return 2;
@@ -425,6 +553,7 @@ fn self_test() -> i32 {
         .map(|(paths, settings)| paths.models_dir(&settings))
         .unwrap_or_else(|| std::env::temp_dir().join("universal-transliterator-models"));
     let store = Store::new(folder.clone());
+    let models_folder = folder.clone();
     let mut converter = Converter::new(
         folder,
         Learned::default(),
@@ -472,6 +601,51 @@ fn self_test() -> i32 {
         }
     } else {
         out("SKIP Japanese dictionary: not installed\n");
+    }
+
+    // Spelling: every installed dictionary loads, and two of them find a mistake.
+    let dictionaries: Vec<&models::Item> = models::group("spelling")
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|item| store.is_installed(item))
+        .collect();
+    if dictionaries.is_empty() {
+        out("SKIP spelling: no dictionary installed\n");
+    } else {
+        let speller = crate::spell::Speller::default();
+        let no_words = std::env::temp_dir().join("universal-transliterator-no-own-words");
+        let mut loaded = 0;
+        for item in &dictionaries {
+            match speller.suggest(&models_folder, item.id, "a") {
+                Ok(_) => loaded += 1,
+                Err(error) => failures.push(format!("{} dictionary: {error}", item.name)),
+            }
+        }
+        out(&format!(
+            "PASS spelling: {loaded} of {} dictionaries load\n",
+            dictionaries.len()
+        ));
+        for (id, text, wrong) in [
+            ("spell-hi", "संग्रहलय में विज्ञान", "संग्रहलय"),
+            ("spell-en-GB", "The colour of the musem", "musem"),
+        ] {
+            if !installed(id) {
+                continue;
+            }
+            let found: Vec<String> = speller
+                .check(&models_folder, &no_words, id, text)
+                .map(|list| list.into_iter().map(|m| m.word).collect())
+                .unwrap_or_default();
+            check(
+                &mut failures,
+                &format!("spelling ({id})"),
+                &found.join(" "),
+                wrong,
+            );
+        }
+    }
+    if crate::grammar::installed(&models_folder).is_some() {
+        out("INFO LanguageTool is installed (check it with --grammar en \"This are a test.\")\n");
     }
 
     let temporary = std::env::temp_dir().join(format!(

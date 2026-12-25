@@ -4,11 +4,13 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::grammar::{self, Grammar, GrammarIssue, GrammarStatus};
 use crate::models::{self, Store};
 use crate::pipeline::{Candidate, Options, StatusKind, WordSpan};
+use crate::spell::{self, Misspelling, Speller};
 use crate::store::{self, Session, Settings};
 use crate::AppState;
 use ut_transliteration::brahmic::{self, IndicScript, Target};
@@ -101,6 +103,7 @@ fn store_settings(
             .lock()
             .expect("converter")
             .set_models_dir(folder);
+        models_changed(app);
     }
     if previous.translation_dir != settings.translation_dir {
         crate::indic::shutdown(app);
@@ -629,7 +632,18 @@ pub async fn models_install(
     let store = install_store(&app, folder.clone());
     let result = store.install(item, &client, &report).await;
     state.converter.lock().expect("converter").reload();
+    models_changed(&app);
     result
+}
+
+/// Spelling dictionaries load again, and LanguageTool restarts on its next check.
+fn models_changed(app: &AppHandle) {
+    if let Some(speller) = app.try_state::<Speller>() {
+        speller.reload();
+    }
+    if let Some(grammar) = app.try_state::<Grammar>() {
+        grammar.stop();
+    }
 }
 
 /// One store per folder for the app's lifetime, so cancelling reaches a running install.
@@ -653,8 +667,10 @@ pub fn models_cancel(app: AppHandle, state: State<'_, AppState>, id: String) {
 }
 
 #[tauri::command]
-pub fn models_remove(state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub fn models_remove(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     let item = models::find(&id).ok_or_else(|| format!("Unknown item \"{id}\"."))?;
+    // The grammar server must let go of its files first (Windows cannot remove files in use).
+    models_changed(&app);
     Store::new(state.models_dir()).remove(item).map_err(err)?;
     state.converter.lock().expect("converter").reload();
     Ok(())
@@ -690,6 +706,7 @@ pub async fn models_import(
     .await
     .map_err(err)?;
     state.converter.lock().expect("converter").reload();
+    models_changed(&app);
     Ok(Some(ImportResult { imported, rejected }))
 }
 
@@ -797,6 +814,176 @@ pub fn open_link(url: String) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("Cannot open the link: {error}"))
+}
+
+// ---------------------------------------------------- spelling, grammar ---
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpellingLanguage {
+    /// The app's language code (as typed or translated).
+    language: String,
+    id: String,
+    name: &'static str,
+    installed: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProofingStatus {
+    spelling: Vec<SpellingLanguage>,
+    grammar: GrammarStatus,
+}
+
+/// Which languages can be spell-checked and grammar-checked here.
+#[tauri::command]
+pub fn proofing_status(state: State<'_, AppState>, grammar: State<'_, Grammar>) -> ProofingStatus {
+    let models = state.models_dir();
+    let english = state
+        .settings
+        .lock()
+        .expect("settings")
+        .english_variant
+        .clone();
+    let store = Store::new(models.clone());
+    let installed = |id: &str| models::find(id).is_some_and(|item| store.is_installed(item));
+    let mut codes: Vec<String> = LANGUAGES.iter().map(|l| l.id.to_string()).collect();
+    // Languages that are only translated (not typed).
+    for extra in [
+        "en", "de", "fr", "es", "pt", "it", "nl", "pl", "tr", "id", "sw",
+    ] {
+        if !codes.iter().any(|code| code == extra) {
+            codes.push(extra.into());
+        }
+    }
+    let spelling = codes
+        .into_iter()
+        .filter_map(|language| {
+            let id = spell::dictionary_for(&language, &english, &installed)?;
+            let item = models::find(&id)?;
+            Some(SpellingLanguage {
+                installed: installed(&id),
+                language,
+                id,
+                name: item.name,
+            })
+        })
+        .collect();
+    ProofingStatus {
+        spelling,
+        grammar: grammar.status(&models),
+    }
+}
+
+fn spelling_id(state: &AppState, language: &str) -> Option<String> {
+    let models = state.models_dir();
+    let english = state
+        .settings
+        .lock()
+        .expect("settings")
+        .english_variant
+        .clone();
+    let store = Store::new(models);
+    let installed = |id: &str| models::find(id).is_some_and(|item| store.is_installed(item));
+    spell::dictionary_for(language, &english, &installed).filter(|id| installed(id))
+}
+
+/// The misspelled words of `text` (None when no dictionary for the language is installed).
+#[tauri::command]
+pub async fn spell_check(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    language: String,
+    text: String,
+) -> Result<Option<Vec<Misspelling>>, String> {
+    let Some(id) = spelling_id(&state, &language) else {
+        return Ok(None);
+    };
+    let models = state.models_dir();
+    let data = state.paths.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Speller>()
+            .check(&models, &data, &id, &text)
+            .map(Some)
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+pub async fn spell_suggest(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    language: String,
+    word: String,
+) -> Result<Vec<String>, String> {
+    let Some(id) = spelling_id(&state, &language) else {
+        return Ok(Vec::new());
+    };
+    let models = state.models_dir();
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Speller>().suggest(&models, &id, &word)
+    })
+    .await
+    .map_err(err)?
+}
+
+/// Adds a word to your own dictionary for the language.
+#[tauri::command]
+pub fn spell_add(
+    state: State<'_, AppState>,
+    speller: State<'_, Speller>,
+    language: String,
+    word: String,
+) -> Result<(), String> {
+    let id =
+        spelling_id(&state, &language).ok_or("No dictionary for this language is installed.")?;
+    speller.add(&state.paths.data_dir, &id, &word)
+}
+
+/// Grammar issues found by LanguageTool (None when it does not check the language,
+/// or is not installed).
+#[tauri::command]
+pub async fn grammar_check(
+    state: State<'_, AppState>,
+    grammar: State<'_, Grammar>,
+    speller: State<'_, Speller>,
+    language: String,
+    text: String,
+) -> Result<Option<Vec<GrammarIssue>>, String> {
+    let english = state
+        .settings
+        .lock()
+        .expect("settings")
+        .english_variant
+        .clone();
+    let Some(code) = grammar::lt_language(&language, &english) else {
+        return Ok(None);
+    };
+    let models = state.models_dir();
+    if grammar::installed(&models).is_none() {
+        return Ok(None);
+    }
+    let mut issues = grammar.check(&models, code, &text).await?;
+    // Words you added to your dictionary are not LanguageTool's spelling mistakes either.
+    if let Some(id) = spelling_id(&state, &language) {
+        let personal = speller.personal_words(&state.paths.data_dir, &id);
+        if !personal.is_empty() {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            issues.retain(|issue| {
+                !issue.spelling
+                    || units
+                        .get(issue.start..issue.end)
+                        .is_none_or(|word| !personal.contains(&String::from_utf16_lossy(word)))
+            });
+        }
+    }
+    Ok(Some(issues))
+}
+
+#[tauri::command]
+pub fn grammar_stop(grammar: State<'_, Grammar>) {
+    grammar.stop();
 }
 
 // ---------------------------------------------------------- translation ---

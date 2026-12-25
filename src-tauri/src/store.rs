@@ -63,6 +63,12 @@ pub struct Settings {
     pub translate_context: String,
     /// Allow a translation server on another computer (off: this computer only).
     pub allow_remote_server: bool,
+    /// Underline misspelled words (with a downloaded Hunspell dictionary).
+    pub spell_check: bool,
+    /// Check grammar with LanguageTool after a pause in typing.
+    pub grammar_check: bool,
+    /// English spelling: "en-GB" (British and Indian) or "en-US".
+    pub english_variant: String,
 }
 
 pub const DEFAULT_SERVER: &str = "http://localhost:11434/v1/chat/completions";
@@ -93,6 +99,9 @@ impl Default for Settings {
             translate_model: "indictrans2".into(),
             translate_context: String::new(),
             allow_remote_server: false,
+            spell_check: true,
+            grammar_check: false,
+            english_variant: "en-GB".into(),
         }
     }
 }
@@ -141,6 +150,9 @@ impl Settings {
             }
         }
         self.translate_context.truncate(2000);
+        if !matches!(self.english_variant.as_str(), "en-GB" | "en-US") {
+            self.english_variant = "en-GB".into();
+        }
         self.version = 3;
     }
 }

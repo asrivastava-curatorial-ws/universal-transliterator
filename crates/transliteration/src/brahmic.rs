@@ -659,7 +659,7 @@ pub fn from_devanagari(text: &str, script: IndicScript) -> String {
                 }
             }
             IndicScript::Malayalam if next == Some(VIRAMA) => {
-                let word_ends = after.map_or(true, |following| !is_letter_or_mark(following));
+                let word_ends = after.is_none_or(|following| !is_letter_or_mark(following));
                 let chillu = match ch {
                     'ण' => Some('ൺ'),
                     'न' => Some('ൻ'),

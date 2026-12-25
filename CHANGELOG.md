@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.1.0 — 2026-12-25
+
+Spelling and grammar checking, on this computer, in both views.
+
+### New
+- **Spell checking** as you type in the Transliterate output and both Translate panes: wavy red
+  lines under words that are not in the language's dictionary, with suggestions, *Add to
+  dictionary* and *Ignore* in a bar under the pane. 35 Hunspell dictionaries from LibreOffice
+  (Hindi, Marathi, Nepali, Sanskrit, Bengali, Assamese, Gujarati, Tamil, Telugu, Kannada, Sinhala,
+  English UK and US, Arabic, Persian, Hebrew, Greek, Russian, Ukrainian, Belarusian, Bulgarian,
+  Serbian, Korean, Vietnamese, German, French, Spanish, Italian, Portuguese (both), Dutch, Polish,
+  Turkish, Indonesian and Swahili), 0.1–16 MB each, read by a pure-Rust Hunspell reader
+  (spellbook), so nothing else needs installing.
+- **Grammar checking** with LanguageTool 6.8: blue lines under grammar and yellow under style, with
+  its explanations and corrections, for English, German, French, Spanish, Portuguese, Italian,
+  Dutch, Polish, Russian, Ukrainian, Belarusian, Greek, Arabic, Persian, Tamil and more.
+  LanguageTool runs in a local server with its own Java (Eclipse Temurin 21), downloaded together
+  (about 310 MB); it starts with the first check and stops when the app closes. It checks after a
+  pause in typing (can be turned off) or with F7.
+- Setup has a **Spelling and grammar** card: *Dictionaries for my languages* (the ones you type and
+  translate), all of them, or one at a time; LanguageTool with Stop and Remove.
+- **F7** checks now; **F8 / Shift+F8** go to the next / previous mistake; the word being typed is
+  left alone until it is finished.
+- Preferences: underline spelling mistakes, check grammar as I type, and British/Indian or
+  American English spelling.
+- Words you add are kept per language in the data folder (`spelling/<dictionary>.txt`), and
+  LanguageTool does not flag them either.
+- Command line: `--install spelling`, `--install grammar` (and `all`), `--spell LANG [TEXT…]` and
+  `--grammar LANG [TEXT…]`.
+
+### Changed
+- Downloads are retried when the network drops and resume where they stopped, which matters for
+  LanguageTool's 258 MB archive.
+- The typing models folder is now the models folder: dictionaries and LanguageTool are kept there
+  too.
+
 ## 2.0.0 — 2026-12-22
 
 Universal Transliterator now runs on **Windows and Linux**, translates as well as transliterates,

@@ -3,14 +3,14 @@
 Universal Transliterator has two views, each with two panes: **Transliterate**
 (<kbd>Ctrl</kbd>+<kbd>1</kbd>) turns Roman letters into a script as you type, and **Translate**
 (<kbd>Ctrl</kbd>+<kbd>2</kbd>) translates text between languages. **Setup** (in the menu, and on
-the first start) downloads the models once.
+the first start) downloads the models once. Spelling and grammar are checked in both views.
 
 ## Setup: the one-time downloads
 
 The installers contain the app only. Open *Menu → Setup: models and folders*:
 
-**Typing models** go into the *typing models folder* (choose any folder with *Change…*, for
-example on another drive). *Download all* fetches about 170 MB; each item can also be downloaded or
+**Typing models** go into the *models folder* (choose any folder with *Change…*, for example on
+another drive); spelling dictionaries and LanguageTool are kept there too. *Download all* fetches about 170 MB; each item can also be downloaded or
 removed on its own:
 
 | Item | For | Download |
@@ -43,6 +43,14 @@ system-wide. More models can be added later in the same place:
 
 If you already use **Ollama** (or LM Studio, or a llama.cpp server), no download is needed: choose
 *Chat model* under Translate.
+
+**Spelling and grammar** (optional):
+
+- *Dictionaries for my languages* downloads the dictionaries of the languages you type and translate
+  (and English); *All 35* downloads every one (176 MB), and each language can be downloaded or
+  removed on its own (the × on its button).
+- *LanguageTool* downloads LanguageTool 6.8 with its own Java runtime (about 310 MB, 560 MB on
+  disk). *Stop* frees its memory; it starts again with the next check.
 
 ## Transliterate: the two panes
 
@@ -166,6 +174,31 @@ models with names and terms.
 Text goes only to a server on this computer. To use a server elsewhere on your network, turn on
 *Preferences → Allow a translation server on another computer*.
 
+## Spelling and grammar
+
+Once a language's dictionary is downloaded, words that are not in it get a **wavy red line** a
+moment after you stop typing: in the output of Transliterate and in both panes of Translate. With
+LanguageTool installed, **blue** lines mark grammar and **yellow dotted** lines mark style, in the
+languages it covers (English, German, French, Spanish, Portuguese, Italian, Dutch, Polish, Russian,
+Ukrainian, Belarusian, Greek, Arabic, Persian, Tamil, Japanese, Chinese and more).
+
+- Put the cursor in an underlined word (click it, or press <kbd>F8</kbd> for the next one and
+  <kbd>Shift</kbd>+<kbd>F8</kbd> for the previous one). The bar under the pane shows what is wrong
+  and the suggestions: click one to replace the word (<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it).
+- **Add to dictionary** keeps the word for that language from now on (also for LanguageTool);
+  **Ignore** hides that one mistake until the app is closed.
+- <kbd>F7</kbd> checks the pane now, including grammar when *Check grammar as I type* is off or the
+  text is long (automatic grammar checks stop at 60,000 characters).
+- The word you are typing in the Roman pane is checked once you finish it.
+- Words in another script, numbers, links, e-mail addresses and all-capital abbreviations are not
+  checked.
+- English follows *Preferences → English spelling*: British and Indian (*colour*, *organise*,
+  the default) or American (*color*, *organize*).
+
+LanguageTool starts with the first check (the first answer takes a few seconds), uses about 700 MB
+of memory while it runs, and stops when the app closes or with *Stop* in Setup. Turn the
+underlines or the automatic grammar check off in *Preferences → Spelling and grammar*.
+
 ## Files and sessions
 
 - **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the output (or the translation) as UTF-8 text;
@@ -184,8 +217,8 @@ Where things are kept:
 | | Windows | Linux |
 |---|---|---|
 | Settings | `%APPDATA%\org.universaltransliterator.UniversalTransliterator\` | `~/.config/universaltransliterator/` |
-| Session and remembered alternatives | `%APPDATA%\org.universaltransliterator.UniversalTransliterator\` | `~/.local/share/universaltransliterator/` |
-| Typing models (default) | `%LOCALAPPDATA%\org.universaltransliterator.UniversalTransliterator\models\` | `~/.local/share/universaltransliterator/models/` |
+| Session, remembered alternatives, your dictionary words (`spelling\`) | `%APPDATA%\org.universaltransliterator.UniversalTransliterator\` | `~/.local/share/universaltransliterator/` |
+| Models, dictionaries and LanguageTool (default) | `%LOCALAPPDATA%\org.universaltransliterator.UniversalTransliterator\models\` | `~/.local/share/universaltransliterator/models/` |
 | Translation (default) | `%LOCALAPPDATA%\org.universaltransliterator.UniversalTransliterator\translation\` | `~/.local/share/universaltransliterator/translation/` |
 
 *About* shows the folders in use; Setup can open them. On Windows, uninstalling keeps them unless
@@ -205,6 +238,10 @@ universal-transliterator --to zh --traditional "taiwan de tianqi hen hao"
 universal-transliterator --to ja --katakana "konpyu-ta-"
 universal-transliterator --list-languages
 universal-transliterator --install              # all typing models; or: --install ja zh-hans
+universal-transliterator --install spelling     # all 35 dictionaries; or: --install spell-hi spell-ta
+universal-transliterator --install grammar      # LanguageTool and its Java
+universal-transliterator --spell ta "வணக்கம் நண்பர்"   # misspelled words with suggestions
+universal-transliterator --grammar en < notes.txt      # LanguageTool's findings (starts it briefly)
 universal-transliterator --import ~/model-files # install from files downloaded elsewhere
 universal-transliterator --models               # what is installed, and where
 universal-transliterator --self-test            # checks every engine
@@ -221,6 +258,11 @@ the window.
 - **A download fails**: Setup tries a second address for each file; check the connection (and
   `HTTPS_PROXY` if your network needs a proxy), or use *Download elsewhere* and *Import from a
   folder*.
+- **No underlines**: check that the language's dictionary is downloaded (Setup → Spelling and
+  grammar) and that *Underline spelling mistakes* is on in Preferences; Japanese, Chinese,
+  Malayalam, Urdu, Punjabi and Odia have no dictionary.
+- **Grammar is not checked**: LanguageTool needs to be downloaded; if it fails to start, see
+  `languagetool/LanguageTool-6.8/server.log` in the models folder.
 - **Translate says the server is not answering**: for a chat model, start Ollama (or your server);
   for the models on this computer, see `indictrans2/server.log` in the translation folder.
 - **The window is blank on Linux**: start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1` (some

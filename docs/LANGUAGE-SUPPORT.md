@@ -126,3 +126,24 @@ Indonesian, Malay, Sinhala, Burmese, Khmer and Tibetan.
 
 Indian languages → English with IndicTrans2 needs a free Hugging Face token once, because that
 model asks you to accept its terms; Setup explains how.
+
+## Spelling and grammar
+
+**Spelling** (Hunspell dictionaries from LibreOffice, downloaded in Setup) works in the
+Transliterate output and both Translate panes for:
+
+| Region | Languages |
+|---|---|
+| India and Sri Lanka | Hindi, Marathi, Nepali, Sanskrit, Bengali, Assamese, Gujarati, Tamil, Telugu, Kannada (small list), Sinhala |
+| English | British and Indian spelling, or American (Preferences) |
+| Middle East | Arabic, Persian, Hebrew |
+| Europe | Greek, Russian, Ukrainian, Belarusian, Bulgarian, Serbian (Cyrillic), German, French, Spanish, Italian, Portuguese (Portugal and Brazil), Dutch, Polish, Turkish |
+| Asia and Africa | Korean, Vietnamese, Indonesian, Swahili |
+
+No dictionary: Malayalam, Urdu, Punjabi, Odia, Konkani, Maithili and the other scheduled languages
+without a LibreOffice dictionary, Chinese, Japanese, Thai, and the other languages not listed.
+
+**Grammar and style** (LanguageTool 6.8): English, German, French, Spanish, Portuguese, Italian,
+Dutch, Polish, Russian, Ukrainian, Belarusian, Greek, Arabic, Persian, Tamil, Japanese, Chinese
+and Khmer. Tamil is the only Indian language LanguageTool checks (for example the doubling of
+consonants after case endings: பள்ளிக்கு போனேன் → பள்ளிக்குப் போனேன்).

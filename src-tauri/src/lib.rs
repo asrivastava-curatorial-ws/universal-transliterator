@@ -6,11 +6,14 @@
 //! when asked.
 
 pub mod ai;
+mod catalogue;
 pub mod cli;
 mod commands;
+pub mod grammar;
 pub mod indic;
 pub mod models;
 pub mod pipeline;
+pub mod spell;
 pub mod store;
 
 use std::path::PathBuf;
@@ -120,6 +123,8 @@ pub fn run() {
                 incoming: Mutex::new(incoming),
             });
             app.manage(indic::IndicState::default());
+            app.manage(spell::Speller::default());
+            app.manage(grammar::Grammar::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -154,6 +159,12 @@ pub fn run() {
             commands::download_commands,
             commands::translate_request,
             commands::open_link,
+            commands::proofing_status,
+            commands::spell_check,
+            commands::spell_suggest,
+            commands::spell_add,
+            commands::grammar_check,
+            commands::grammar_stop,
             indic::indic_status,
             indic::indic_size,
             indic::indic_setup,
@@ -166,6 +177,9 @@ pub fn run() {
             if let tauri::WindowEvent::Destroyed = event {
                 if window.label() == "main" {
                     indic::shutdown(window.app_handle());
+                    if let Some(grammar) = window.app_handle().try_state::<grammar::Grammar>() {
+                        grammar.stop();
+                    }
                 }
             }
         })

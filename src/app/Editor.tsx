@@ -1,8 +1,9 @@
 /**
  * A plain text area with highlights drawn behind it: the word whose
- * alternatives are shown, and find matches.  The highlights are a copy of the
- * text laid out exactly like the text area (same font, padding and width),
- * scrolled with it, with transparent text and coloured marks.
+ * alternatives are shown, find matches, and wavy lines under spelling and
+ * grammar issues.  The highlights are copies of the text laid out exactly like
+ * the text area (same font, padding and width), scrolled with it, with
+ * transparent text and coloured marks.
  */
 import type { Ref } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -14,10 +15,20 @@ export interface Mark {
   kind: 'word' | 'match' | 'current';
 }
 
+export interface Underline {
+  /** UTF-16 offsets into the text. */
+  start: number;
+  end: number;
+  kind: 'spell' | 'grammar' | 'style';
+  /** The issue shown in the pane's proofing bar. */
+  current?: boolean;
+}
+
 export interface EditorProps {
   value: string;
   onInput: (value: string) => void;
   marks?: readonly Mark[];
+  underlines?: readonly Underline[];
   font: string;
   fontSize: number;
   dir?: 'ltr' | 'rtl' | 'auto';
@@ -35,18 +46,18 @@ export interface EditorProps {
 }
 
 /** The segments of `text` with marks (sorted, overlaps dropped). */
-function segments(text: string, marks: readonly Mark[]) {
+function segments<T extends { start: number; end: number }>(text: string, marks: readonly T[]) {
   const sorted = [...marks].filter((m) => m.end > m.start && m.start < text.length).sort((a, b) => a.start - b.start);
-  const out: { text: string; kind: Mark['kind'] | null }[] = [];
+  const out: { text: string; mark: T | null }[] = [];
   let at = 0;
   for (const mark of sorted) {
     if (mark.start < at) continue;
-    if (mark.start > at) out.push({ text: text.slice(at, mark.start), kind: null });
+    if (mark.start > at) out.push({ text: text.slice(at, mark.start), mark: null });
     const end = Math.min(mark.end, text.length);
-    out.push({ text: text.slice(mark.start, end), kind: mark.kind });
+    out.push({ text: text.slice(mark.start, end), mark });
     at = end;
   }
-  if (at < text.length) out.push({ text: text.slice(at), kind: null });
+  if (at < text.length) out.push({ text: text.slice(at), mark: null });
   return out;
 }
 
@@ -54,7 +65,9 @@ export function Editor(props: EditorProps) {
   const own = useRef<HTMLTextAreaElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
+  const lines = useRef<HTMLDivElement>(null);
   const marks = props.marks ?? [];
+  const underlines = props.underlines ?? [];
 
   const setRef = (element: HTMLTextAreaElement | null) => {
     own.current = element;
@@ -70,7 +83,9 @@ export function Editor(props: EditorProps) {
     if (!area || !back || !content) return;
     back.style.width = `${area.clientWidth}px`;
     back.style.height = `${area.clientHeight}px`;
-    content.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`;
+    const offset = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`;
+    content.style.transform = offset;
+    if (lines.current) lines.current.style.transform = offset;
   };
 
   useLayoutEffect(sync);
@@ -94,8 +109,8 @@ export function Editor(props: EditorProps) {
         <div class="editor-backdrop-text" ref={inner}>
           {marks.length > 0 &&
             segments(props.value, marks).map((segment, index) =>
-              segment.kind ? (
-                <mark key={index} class={`mark-${segment.kind}`} data-mark={segment.kind}>
+              segment.mark ? (
+                <mark key={index} class={`mark-${segment.mark.kind}`} data-mark={segment.mark.kind}>
                   {segment.text}
                 </mark>
               ) : (
@@ -104,6 +119,20 @@ export function Editor(props: EditorProps) {
             )}
           {'\n\u200b'}
         </div>
+        {underlines.length > 0 && (
+          <div class="editor-backdrop-text editor-underlines" ref={lines}>
+            {segments(props.value, underlines).map((segment, index) =>
+              segment.mark ? (
+                <span key={index} class={`proof proof-${segment.mark.kind}${segment.mark.current ? ' is-current' : ''}`} data-proof={segment.mark.kind}>
+                  {segment.text}
+                </span>
+              ) : (
+                segment.text
+              ),
+            )}
+            {'\n\u200b'}
+          </div>
+        )}
       </div>
       <textarea
         ref={setRef}
@@ -135,8 +164,9 @@ export function Editor(props: EditorProps) {
 }
 
 /** Scrolls a text area so that the mark of `kind` drawn behind it is in view. */
-export function revealMark(area: HTMLTextAreaElement | null, kind: Mark['kind'] = 'current') {
-  const mark = area?.parentElement?.querySelector<HTMLElement>(`.editor-backdrop mark[data-mark="${kind}"]`);
+export function revealMark(area: HTMLTextAreaElement | null, kind: Mark['kind'] | 'proof' = 'current') {
+  const selector = kind === 'proof' ? '.editor-backdrop .proof.is-current' : `.editor-backdrop mark[data-mark="${kind}"]`;
+  const mark = area?.parentElement?.querySelector<HTMLElement>(selector);
   if (!area || !mark) return;
   const top = mark.offsetTop;
   const bottom = top + mark.offsetHeight;

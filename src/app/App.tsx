@@ -6,7 +6,7 @@
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { api, type Language, type ModelsStatus, on, type Session, type Settings } from '../api';
+import { api, type Language, type ModelsStatus, on, type ProofingStatus, type Session, type Settings } from '../api';
 import { Icon } from '../ui/icons';
 import { attempt, notify, Toasts } from '../ui/toast';
 import { About, Preferences, Shortcuts } from './Dialogs';
@@ -43,6 +43,7 @@ export function App() {
   const [languages, setLanguages] = useState<Language[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [models, setModels] = useState<ModelsStatus | null>(null);
+  const [proofing, setProofing] = useState<ProofingStatus | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [dialog, setDialog] = useState<'preferences' | 'shortcuts' | 'about' | null>(null);
   const [menu, setMenu] = useState(false);
@@ -65,6 +66,7 @@ export function App() {
   /* ------------------------------------------------------------ loading -- */
 
   const refreshModels = () => void api.modelsStatus().then(setModels, () => undefined);
+  const refreshProofing = () => void api.proofingStatus().then(setProofing, () => undefined);
 
   useEffect(() => {
     void (async () => {
@@ -75,6 +77,7 @@ export function App() {
       setSettings(loaded);
       if (!loaded.setupSeen) setSetupOpen(true);
       refreshModels();
+      refreshProofing();
     })().catch((error) => notify(String(error), 'error'));
     const unlisten = [
       on.xlit(() => setXlitSignal((n) => n + 1)),
@@ -110,6 +113,13 @@ export function App() {
       settingsRef.current = merged;
       setSettings(merged);
     });
+
+  // Which dictionary English uses depends on the setting (saved a moment after it changes).
+  useEffect(() => {
+    if (!settings) return;
+    const timer = window.setTimeout(refreshProofing, 400);
+    return () => window.clearTimeout(timer);
+  }, [settings?.englishVariant, settings?.modelsDir]);
 
   const theme = settings ? resolvedTheme(settings.theme) : 'dark';
   useEffect(() => {
@@ -295,6 +305,7 @@ export function App() {
     setSetupOpen(false);
     if (!settings.setupSeen) update({ setupSeen: true });
     refreshModels();
+    refreshProofing();
   };
 
   const needsSetup = language ? !installedFor(language, installed, settings) : false;
@@ -476,6 +487,9 @@ export function App() {
           onStatus={setStatus}
           xlitSignal={xlitSignal}
           modelsSignal={modelsSignal}
+          proofingStatus={proofing}
+          openSetup={() => setSetupOpen(true)}
+          onProofingRan={refreshProofing}
         />
         <Translate
           active={view === 'translate' && !setupOpen}
@@ -489,6 +503,8 @@ export function App() {
           onStatus={setStatus}
           openSetup={() => setSetupOpen(true)}
           indicSignal={indicSignal}
+          proofingStatus={proofing}
+          onProofingRan={refreshProofing}
         />
         {setupOpen && (
           <Setup
@@ -498,8 +514,11 @@ export function App() {
             onClose={closeSetup}
             onChanged={() => {
               refreshModels();
+              refreshProofing();
               setModelsSignal((n) => n + 1);
             }}
+            proofing={proofing}
+            onProofingChanged={refreshProofing}
             onSettingsChanged={reloadSettings}
           />
         )}

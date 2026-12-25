@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -26,7 +26,7 @@ pub const MIRROR: &str =
 pub enum Archive {
     None,
     Zip,
-    // uv for Linux and macOS comes as .tar.gz.
+    // uv and Java for Linux and macOS come as .tar.gz.
     #[cfg_attr(target_os = "windows", allow(dead_code))]
     TarGz,
 }
@@ -59,6 +59,22 @@ pub enum Kind {
     Japanese,
     /// A program the translation setup uses (uv); not listed with the models.
     Tool,
+    /// A Hunspell dictionary (cleaned up into dictionary.aff and dictionary.dic).
+    Spelling,
+    /// The Java runtime that runs LanguageTool.
+    Java,
+    /// LanguageTool, the grammar checker (a Java server on this computer).
+    Grammar,
+}
+
+impl Kind {
+    /// Typing models (the first Setup card), as against spelling, grammar and tools.
+    pub fn is_typing(self) -> bool {
+        matches!(
+            self,
+            Kind::Runtime | Kind::Xlit | Kind::Simplified | Kind::Traditional | Kind::Japanese
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -355,7 +371,8 @@ pub const JAPANESE_TABLE: &str = "ja.utdict";
 
 const RUNTIME_PARTS: &[Part] = &[RUNTIME];
 
-pub const ITEMS: &[Item] = &[
+/// The typing models.
+pub const TYPING_ITEMS: &[Item] = &[
     Item {
         id: "runtime",
         kind: Kind::Runtime,
@@ -412,6 +429,145 @@ pub const ITEMS: &[Item] = &[
         installed_size: 64_000_000,
     },
 ];
+
+// Eclipse Temurin 21 (Adoptium), the Java runtime for LanguageTool, from Adoptium's releases
+// on GitHub; the sums are Adoptium's own .sha256.txt files.
+macro_rules! temurin {
+    ($file:literal) => {
+        concat!(
+            "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/",
+            $file
+        )
+    };
+}
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const JAVA_PARTS: &[Part] = &[Part {
+    file: "OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz",
+    urls: &[temurin!(
+        "OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz"
+    )],
+    sha256: "a535a1df9c6284d9618872984e026ae0352d1f7e9e0605425c0e6114f47351dd",
+    size: 52_181_297,
+    archive: Archive::TarGz,
+    keep: &[],
+}];
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+const JAVA_PARTS: &[Part] = &[Part {
+    file: "OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13_9.tar.gz",
+    urls: &[temurin!(
+        "OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13_9.tar.gz"
+    )],
+    sha256: "b1734db7ade49c3f6acc6ae06233b8c2dd90e3e2f00f67000ae1c972aaa64d8c",
+    size: 51_266_660,
+    archive: Archive::TarGz,
+    keep: &[],
+}];
+#[cfg(target_os = "windows")]
+const JAVA_PARTS: &[Part] = &[Part {
+    file: "OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip",
+    urls: &[temurin!("OpenJDK21U-jre_x64_windows_hotspot_21.0.13_9.zip")],
+    sha256: "2332c0b4cff6bed722da3567c91d5e47568bcba863fa4945d0a8d6fc76158628",
+    size: 49_106_397,
+    archive: Archive::Zip,
+    keep: &[],
+}];
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const JAVA_PARTS: &[Part] = &[Part {
+    file: "OpenJDK21U-jre_x64_mac_hotspot_21.0.13_9.tar.gz",
+    urls: &[temurin!("OpenJDK21U-jre_x64_mac_hotspot_21.0.13_9.tar.gz")],
+    sha256: "c909674b1c10c261b9a3fb7e9c0efebd303e33f88a4fe84be7135b5e2d711f89",
+    size: 41_902_098,
+    archive: Archive::TarGz,
+    keep: &[],
+}];
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const JAVA_PARTS: &[Part] = &[Part {
+    file: "OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13_9.tar.gz",
+    urls: &[temurin!(
+        "OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13_9.tar.gz"
+    )],
+    sha256: "225bab0a09491ef06835488cd942f5d2befa9a0410a2484f0c8bbcf7506ec09a",
+    size: 47_935_740,
+    archive: Archive::TarGz,
+    keep: &[],
+}];
+
+/// The Java program inside the unpacked runtime.
+#[cfg(target_os = "windows")]
+pub const JAVA_BINARY: &str = "jdk-21.0.13+9-jre/bin/java.exe";
+#[cfg(target_os = "macos")]
+pub const JAVA_BINARY: &str = "jdk-21.0.13+9-jre/Contents/Home/bin/java";
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+pub const JAVA_BINARY: &str = "jdk-21.0.13+9-jre/bin/java";
+
+// LanguageTool 6.8, the standalone package as published on Maven Central (the zip that
+// languagetool.org builds); its SHA-512 matches Gentoo's manifest for the same file.
+const LANGUAGETOOL_PARTS: &[Part] = &[Part {
+    file: "languagetool-standalone-6.8.zip",
+    urls: &[
+        "https://repo1.maven.org/maven2/org/languagetool/languagetool-standalone/6.8/languagetool-standalone-6.8.zip",
+        "https://repo.maven.apache.org/maven2/org/languagetool/languagetool-standalone/6.8/languagetool-standalone-6.8.zip",
+    ],
+    sha256: "f04aecf37e35ef17d44b336da9668a5a3a871edd14bd83a766a7e110b9ebcd21",
+    size: 258_509_167,
+    archive: Archive::Zip,
+    keep: &[],
+}];
+
+/// LanguageTool's HTTP server, inside the unpacked package.
+pub const LANGUAGETOOL_SERVER: &str = "LanguageTool-6.8/languagetool-server.jar";
+
+/// Grammar checking: the Java runtime and LanguageTool.
+pub const GRAMMAR_ITEMS: &[Item] = &[
+    Item {
+        id: "java",
+        kind: Kind::Java,
+        name: "Java 21 runtime (Eclipse Temurin)",
+        description: "Runs LanguageTool on this computer. Used only by the grammar checker.",
+        languages: "Needed for LanguageTool",
+        licence: "GPL-2.0 with the Classpath Exception",
+        homepage: "https://adoptium.net/",
+        parts: JAVA_PARTS,
+        installed_size: 160_000_000,
+    },
+    Item {
+        id: "languagetool",
+        kind: Kind::Grammar,
+        name: "LanguageTool 6.8",
+        description: "Grammar, style and spelling checks in a server on this computer, started when you check and stopped when the app closes.",
+        languages: "English, German, French, Spanish, Portuguese, Italian, Dutch, Polish, Russian, Ukrainian, Belarusian, Greek, Arabic, Persian, Tamil, Japanese, Chinese and more",
+        licence: "LGPL-2.1-or-later",
+        homepage: "https://languagetool.org/",
+        parts: LANGUAGETOOL_PARTS,
+        installed_size: 414_000_000,
+    },
+];
+
+/// Every downloadable item: typing models, spelling dictionaries, then grammar.
+pub fn items() -> &'static [Item] {
+    static ALL: OnceLock<Vec<Item>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        TYPING_ITEMS
+            .iter()
+            .chain(crate::catalogue::spelling::SPELLING_ITEMS)
+            .chain(GRAMMAR_ITEMS)
+            .copied()
+            .collect()
+    })
+}
+
+/// The ids of one group: "typing", "spelling" or "grammar".
+pub fn group(name: &str) -> Option<Vec<&'static Item>> {
+    let wanted: fn(&Item) -> bool = match name {
+        "typing" => |item| item.kind.is_typing(),
+        "spelling" => |item| item.kind == Kind::Spelling,
+        "grammar" => |item| matches!(item.kind, Kind::Java | Kind::Grammar),
+        "all" => |_| true,
+        _ => return None,
+    };
+    Some(items().iter().filter(|item| wanted(item)).collect())
+}
 
 // uv (Astral, MIT or Apache-2.0) sets up the translation models: it fetches its own Python
 // and installs the packages into the translation folder (indic.rs). Pinned as in Benchtop.
@@ -501,7 +657,7 @@ pub fn uv_item() -> Option<&'static Item> {
 }
 
 pub fn find(id: &str) -> Option<&'static Item> {
-    ITEMS.iter().find(|item| item.id == id)
+    items().iter().find(|item| item.id == id)
 }
 
 /// The files an installed item keeps.
@@ -516,8 +672,15 @@ pub fn stored_files(item: &Item) -> Vec<&'static str> {
         Kind::Simplified => vec![SIMPLIFIED_TABLE],
         Kind::Traditional => vec![TRADITIONAL_TABLE],
         Kind::Japanese => vec![JAPANESE_TABLE],
+        Kind::Spelling => vec![SPELLING_AFF, SPELLING_DIC],
+        Kind::Java => vec![JAVA_BINARY],
+        Kind::Grammar => vec![LANGUAGETOOL_SERVER],
     }
 }
+
+/// The cleaned-up Hunspell files of an installed dictionary.
+pub const SPELLING_AFF: &str = "dictionary.aff";
+pub const SPELLING_DIC: &str = "dictionary.dic";
 
 pub fn download_size(item: &Item) -> u64 {
     item.parts.iter().map(|part| part.size).sum()
@@ -593,7 +756,7 @@ impl Store {
     }
 
     pub fn status(&self) -> Vec<ItemStatus> {
-        ITEMS
+        items()
             .iter()
             .map(|item| ItemStatus {
                 item: *item,
@@ -698,24 +861,41 @@ impl Store {
             if !reusable {
                 let mut failures = Vec::new();
                 let mut fetched = false;
-                for url in part.urls {
-                    match self
-                        .fetch(item, part, url, &target, client, done_before, total, report)
-                        .await
-                    {
-                        Ok(()) => {
-                            fetched = true;
-                            break;
+                'urls: for url in part.urls {
+                    // Network hiccups are retried (the download resumes where it stopped).
+                    for attempt in 0..RETRIES {
+                        match self
+                            .fetch(item, part, url, &target, client, done_before, total, report)
+                            .await
+                        {
+                            Ok(()) => {
+                                fetched = true;
+                                break 'urls;
+                            }
+                            Err(error) if error == CANCELLED => {
+                                let _ = fs::remove_file(&target);
+                                return Err(error);
+                            }
+                            Err(error) if transient(&error) && attempt + 1 < RETRIES => {
+                                report(Progress {
+                                    id: item.id.into(),
+                                    stage: "downloading",
+                                    received: done_before,
+                                    total,
+                                    message: Some(format!("{}: retrying ({error})", part.file)),
+                                });
+                                tokio::time::sleep(Duration::from_secs(2 << attempt)).await;
+                            }
+                            Err(error) => {
+                                failures.push(error);
+                                continue 'urls;
+                            }
                         }
-                        Err(error) if error == CANCELLED => {
-                            let _ = fs::remove_file(&target);
-                            return Err(error);
-                        }
-                        Err(error) => failures.push(error),
                     }
                 }
                 if !fetched {
                     let _ = fs::remove_file(&target);
+                    let _ = fs::remove_file(target.with_extension("part"));
                     return Err(explain_failures(part.file, &failures));
                 }
             }
@@ -733,7 +913,10 @@ impl Store {
             })
         };
         report_compile(
-            if matches!(item.kind, Kind::Runtime | Kind::Xlit | Kind::Tool) {
+            if matches!(
+                item.kind,
+                Kind::Runtime | Kind::Xlit | Kind::Tool | Kind::Java | Kind::Grammar
+            ) {
                 "unpacking"
             } else {
                 "compiling"
@@ -758,27 +941,63 @@ impl Store {
     ) -> Result<(), String> {
         use tokio::io::AsyncWriteExt;
         let source = source_name(url);
-        let mut response = client
-            .get(url)
+        let partial = target.with_extension("part");
+        // What an interrupted attempt left is kept, and the rest is asked for.
+        let mut hasher = Sha256::new();
+        let mut kept = 0u64;
+        if let Ok(meta) = fs::metadata(&partial) {
+            if meta.len() > 0 && meta.len() < part.size {
+                let mut existing = fs::File::open(&partial)
+                    .map_err(|error| format!("Cannot read {}: {error}", partial.display()))?;
+                kept = io::copy(&mut existing, &mut HashWriter(&mut hasher))
+                    .map_err(|error| format!("Cannot read {}: {error}", partial.display()))?;
+            } else {
+                let _ = fs::remove_file(&partial);
+            }
+        }
+        let mut request = client.get(url);
+        if kept > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={kept}-"));
+        }
+        let mut response = request
             .send()
             .await
             .map_err(|error| format!("{source} could not be reached ({error})"))?;
+        let resumed = kept > 0 && response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
+        if kept > 0 && response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+            let _ = fs::remove_file(&partial);
+            return Err(format!(
+                "{source} could not be reached (it refused to resume)"
+            ));
+        }
         if !response.status().is_success() {
             let code = response.status().as_u16();
             return Err(format!("{source} answered HTTP {code}"));
         }
-        let partial = target.with_extension("part");
-        let mut file = tokio::fs::File::create(&partial)
+        if !resumed {
+            hasher = Sha256::new();
+            kept = 0;
+        }
+        let mut file = tokio::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(resumed)
+            .truncate(!resumed)
+            .open(&partial)
             .await
             .map_err(|error| format!("Cannot write {}: {error}", partial.display()))?;
-        let mut hasher = Sha256::new();
-        let mut received = 0u64;
-        let mut last_report = 0u64;
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|error| format!("the download from {source} stopped ({error})"))?
-        {
+        let mut received = kept;
+        let mut last_report = kept;
+        loop {
+            let chunk = match response.chunk().await {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break,
+                Err(error) => {
+                    // Keep what arrived, for the next attempt to resume from.
+                    let _ = file.flush().await;
+                    return Err(format!("the download from {source} stopped ({error})"));
+                }
+            };
             if self.take_cancel(item.id) {
                 drop(file);
                 let _ = tokio::fs::remove_file(&partial).await;
@@ -832,7 +1051,7 @@ impl Store {
     ) -> (Vec<String>, Vec<String>) {
         let mut imported = Vec::new();
         let mut rejected = Vec::new();
-        for item in ITEMS {
+        for item in items() {
             let present: Vec<&Part> = item
                 .parts
                 .iter()
@@ -941,6 +1160,27 @@ fn finish(root: &Path, item: &Item, staging: &Path) -> Result<(), String> {
                 fs::write(output.join(TRADITIONAL_TABLE), table)
                     .map_err(|error| error.to_string())?;
             }
+            Kind::Spelling => {
+                let [aff, dic] = item.parts else {
+                    return Err("A dictionary needs an .aff and a .dic file.".into());
+                };
+                let read_bytes = |name: &str| {
+                    fs::read(staging.join(name))
+                        .map_err(|error| format!("Cannot read {name}: {error}"))
+                };
+                let (aff_text, dic_text) =
+                    crate::spell::normalize(&read_bytes(aff.file)?, &read_bytes(dic.file)?)?;
+                crate::spell::validate(&aff_text, &dic_text)?;
+                fs::write(output.join(SPELLING_AFF), aff_text)
+                    .map_err(|error| error.to_string())?;
+                fs::write(output.join(SPELLING_DIC), dic_text)
+                    .map_err(|error| error.to_string())?;
+            }
+            Kind::Java | Kind::Grammar => {
+                for part in item.parts {
+                    extract_tree(&staging.join(part.file), part.archive, &output)?;
+                }
+            }
             Kind::Japanese => {
                 let mut texts = Vec::new();
                 for index in 0..10 {
@@ -1030,6 +1270,60 @@ fn extract_tar_gz(source: &Path, part: &Part, target: &Path) -> Result<(), Strin
     Ok(())
 }
 
+/// Unpacks a whole archive into `target`, keeping its folders (and, on Unix, its file modes).
+fn extract_tree(source: &Path, archive: Archive, target: &Path) -> Result<(), String> {
+    let file = fs::File::open(source)
+        .map_err(|error| format!("Cannot open {}: {error}", source.display()))?;
+    match archive {
+        Archive::Zip => {
+            let mut zip = zip::ZipArchive::new(file)
+                .map_err(|error| format!("Cannot read the archive: {error}"))?;
+            for index in 0..zip.len() {
+                let mut entry = zip
+                    .by_index(index)
+                    .map_err(|error| format!("Cannot read the archive: {error}"))?;
+                // enclosed_name refuses absolute paths and "..", so nothing lands outside.
+                let Some(relative) = entry.enclosed_name() else {
+                    continue;
+                };
+                let path = target.join(relative);
+                if entry.is_dir() {
+                    fs::create_dir_all(&path)
+                        .map_err(|error| format!("Cannot create {}: {error}", path.display()))?;
+                    continue;
+                }
+                if let Some(parent) = path.parent() {
+                    fs::create_dir_all(parent)
+                        .map_err(|error| format!("Cannot create {}: {error}", parent.display()))?;
+                }
+                let mut out = fs::File::create(&path)
+                    .map_err(|error| format!("Cannot write {}: {error}", path.display()))?;
+                io::copy(&mut entry, &mut out)
+                    .map_err(|error| format!("Cannot unpack {}: {error}", path.display()))?;
+                #[cfg(unix)]
+                if let Some(mode) = entry.unix_mode() {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = fs::set_permissions(&path, fs::Permissions::from_mode(mode & 0o755));
+                }
+            }
+            Ok(())
+        }
+        Archive::TarGz => {
+            let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+            tar.set_preserve_permissions(true);
+            // unpack skips members that would land outside `target`.
+            tar.unpack(target)
+                .map_err(|error| format!("Cannot unpack {}: {error}", source.display()))
+        }
+        Archive::None => {
+            let name = source.file_name().unwrap_or_default();
+            fs::copy(source, target.join(name))
+                .map(|_| ())
+                .map_err(|error| format!("Cannot copy {}: {error}", source.display()))
+        }
+    }
+}
+
 pub fn sha256_file(path: &Path) -> io::Result<(String, u64)> {
     let mut file = fs::File::open(path)?;
     let mut hasher = Sha256::new();
@@ -1059,6 +1353,31 @@ fn source_name(url: &str) -> String {
         .and_then(|rest| rest.split('/').next())
         .unwrap_or(url)
         .to_string()
+}
+
+/// Attempts per address for downloads that fail on the way.
+const RETRIES: u32 = 4;
+
+/// A failure that may go away when tried again (the network, or a busy server).
+fn transient(error: &str) -> bool {
+    error.contains("could not be reached")
+        || error.contains("stopped (")
+        || error.contains("answered HTTP 5")
+        || error.contains("answered HTTP 429")
+        || error.contains("answered HTTP 408")
+}
+
+/// Feeds what is written to a hasher (for resuming a download).
+struct HashWriter<'a>(&'a mut Sha256);
+
+impl io::Write for HashWriter<'_> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        self.0.update(data);
+        Ok(data.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 fn explain_failures(file: &str, failures: &[String]) -> String {
@@ -1101,7 +1420,7 @@ pub fn download_client() -> Result<reqwest::Client, String> {
 /// `wget` lines for every file, for computers that download elsewhere and import.
 pub fn download_commands() -> String {
     let mut lines = Vec::new();
-    for item in ITEMS {
+    for item in items() {
         lines.push(format!("# {}", item.name));
         for part in item.parts {
             lines.push(format!("wget -O {} {}", part.file, part.urls[0]));
@@ -1116,12 +1435,12 @@ mod tests {
 
     #[test]
     fn catalogue_is_consistent() {
-        let mut ids: Vec<&str> = ITEMS.iter().map(|item| item.id).collect();
+        let mut ids: Vec<&str> = items().iter().map(|item| item.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), ITEMS.len());
+        assert_eq!(ids.len(), items().len());
         let mut files = HashSet::new();
-        for item in ITEMS {
+        for item in items() {
             assert!(!item.parts.is_empty());
             for part in item.parts {
                 assert_eq!(part.sha256.len(), 64, "{}", part.file);
@@ -1134,6 +1453,109 @@ mod tests {
             }
             assert!(!stored_files(item).is_empty());
         }
+    }
+
+    /// A one-file web server: the first answer stops halfway, the second must be a resume.
+    fn flaky_server(body: Vec<u8>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}/words.dic", listener.local_addr().unwrap());
+        let handle = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            for round in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") {
+                    if stream.read(&mut byte).unwrap() == 0 {
+                        break;
+                    }
+                    request.push(byte[0]);
+                }
+                let request = String::from_utf8_lossy(&request).to_lowercase();
+                requests.push(request.clone());
+                if round == 0 {
+                    let half = body.len() / 2;
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len());
+                    stream.write_all(head.as_bytes()).unwrap();
+                    stream.write_all(&body[..half]).unwrap();
+                } else {
+                    let from: usize = request
+                        .split("range: bytes=")
+                        .nth(1)
+                        .and_then(|rest| rest.split('-').next())
+                        .and_then(|n| n.trim().parse().ok())
+                        .unwrap_or(0);
+                    let head = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {from}-{}/{}\r\nContent-Length: {}\r\n\r\n",
+                        body.len() - 1,
+                        body.len(),
+                        body.len() - from
+                    );
+                    stream.write_all(head.as_bytes()).unwrap();
+                    stream.write_all(&body[from..]).unwrap();
+                }
+            }
+            requests
+        });
+        (address, handle)
+    }
+
+    #[test]
+    fn interrupted_downloads_resume() {
+        let words: String = (0..4000).map(|n| format!("word{n}\n")).collect();
+        let dic = format!("4000\n{words}").into_bytes();
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("words.aff"), "SET UTF-8\n").unwrap();
+        let (url, server) = flaky_server(dic.clone());
+        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        let aff_digest = sha256_file(&dir.path().join("words.aff")).unwrap().0;
+        let parts: &'static [Part] = Box::leak(Box::new([
+            Part {
+                file: "words.aff",
+                urls: Box::leak(Box::new([leak(url.replace(".dic", ".aff"))])),
+                sha256: leak(aff_digest),
+                size: 10,
+                archive: Archive::None,
+                keep: &[],
+            },
+            Part {
+                file: "words.dic",
+                urls: Box::leak(Box::new([leak(url)])),
+                sha256: leak(hex(&Sha256::digest(&dic))),
+                size: dic.len() as u64,
+                archive: Archive::None,
+                keep: &[],
+            },
+        ]));
+        let item: &'static Item = Box::leak(Box::new(Item {
+            id: "spell-test",
+            kind: Kind::Spelling,
+            name: "Test",
+            description: "",
+            languages: "",
+            licence: "",
+            homepage: "",
+            parts,
+            installed_size: 0,
+        }));
+        let store = Store::new(dir.path().join("models"));
+        // The .aff is already in the staging folder, as if an earlier attempt fetched it.
+        let staging = store.staging(item);
+        fs::create_dir_all(&staging).unwrap();
+        fs::copy(dir.path().join("words.aff"), staging.join("words.aff")).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let client = download_client().unwrap();
+        runtime
+            .block_on(store.install(item, &client, &|_| {}))
+            .unwrap();
+        let requests = server.join().unwrap();
+        assert!(!requests[0].contains("range:"));
+        assert!(requests[1].contains(&format!("range: bytes={}-", dic.len() / 2)));
+        assert!(store.is_installed(item));
     }
 
     #[test]

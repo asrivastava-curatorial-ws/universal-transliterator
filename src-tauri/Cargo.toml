@@ -31,12 +31,16 @@ serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "macros", "sync", "time", "fs", "io-util"] }
 # Model downloads only, when asked for. ring is the only crypto provider, which keeps the
 # Windows and macOS builds free of extra native toolchains (as in Benchtop).
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy", "gzip"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy", "gzip", "form"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # ONNX Runtime is loaded at run time from the copy downloaded in the setup, so the
 # installer stays small. api-21: see Benchtop's notes on ONNX Runtime 1.22.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-21"] }
 sha2 = "0.10"
+# Spelling: Hunspell dictionaries in pure Rust (Helix's spellbook, MPL-2.0).
+spellbook = "0.4.2"
+unicode-segmentation = "1"
+encoding_rs = "0.8"
 flate2 = "1"
 tar = "0.4"
 zip.workspace = true
